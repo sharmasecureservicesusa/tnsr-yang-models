@@ -13,6 +13,10 @@ module netgate-interface-extensions {
 	prefix "ngif";
     }
 
+    import netgate-dataplane {
+	prefix "ngdataplane";
+    }
+
     organization "Netgate";
 
     contact "Web: <http://www.netgate.com>";
@@ -22,6 +26,11 @@ module netgate-interface-extensions {
 	 a network interface.
 
 	 Copyright 2019-2020 Rubicon Communications, LLC.";
+
+    revision 2022-06-15 {
+	description
+	    "TNSR Release 22.06.";
+    }
 
     revision 2021-02-15 {
 	description
@@ -38,15 +47,15 @@ module netgate-interface-extensions {
 	    "TNSR Release 20.02.";
     }
 
-    grouping interface-extensions {
+    grouping interface-config-extensions {
 	description
-	    "The interface extensions data contains interface
+	    "The interface extensions configuration data contains interface
 	     information that is not covered by standard data models.";
-	
+
 	list rx-queue {
 	    key rx-queue-id;
 
-	    ngcliext:node-fmt "^$% @{rx-queue-id} cpu @{pinned-cpu-id}$n";
+	    ngcliext:parent-fmt "^$% @{rx-queue-id}";
 
 	    leaf rx-queue-id {
 		type uint16;
@@ -56,22 +65,64 @@ module netgate-interface-extensions {
 
 	    leaf pinned-cpu-id {
 		type uint16;
-		mandatory true;
 		description
 		    "CPU ID";
+		must "/ngdataplane:dataplane-config/ngdataplane:cpu/ngdataplane:main-core = current() or
+		      /ngdataplane:dataplane-config/ngdataplane:cpu/ngdataplane:corelist-workers/ngdataplane:corelist-worker[. = current()]" {
+		    error-message "The pinned-cpu-id should be same as " +
+				  "corelist-worker or main-core lcore id. ";
+		}
+		ngcliext:node-fmt "$< cpu @@$n";
+	    }
+	}
+    }
+
+    grouping interface-state-extensions {
+	description
+	    "The interface extensions state data contains interface
+	     information that is not covered by standard data models.";
+	
+	list rx-queue {
+	    key rx-queue-id;
+
+	    leaf rx-queue-id {
+		type uint16;
+		description
+		    "Queue number";
+	    }
+
+	    leaf pinned-cpu-id {
+		type uint16;
+		description
+		    "CPU ID";
+	    }
+
+	    leaf rx-mode {
+		type string;
+		description
+		    "Rx mode";
 	    }
 	}
     }
 
     augment "/ngif:interfaces-config/ngif:interface" {
 	container rx-queues {
-	    uses interface-extensions;
+
+	must "not(/ngdataplane:dataplane-config/ngdataplane:cpu/ngdataplane:skip-cores)" {
+	    error-message "Cannot configure rx-queue while using skip-cores.";
+	}
+
+	must "not(/ngdataplane:dataplane-config/ngdataplane:cpu/ngdataplane:workers)" {
+	    error-message "Cannot configure rx-queue while using workers.";
+	}
+
+	    uses interface-config-extensions;
 	}
     }
 
     augment "/ngif:interfaces-state/ngif:interface" {
 	container rx-queues {
-	    uses interface-extensions;
+	    uses interface-state-extensions;
 	}
     }
 

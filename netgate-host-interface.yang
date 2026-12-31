@@ -2,8 +2,12 @@ module netgate-host-interface {
 
     yang-version 1.1;
 
-    namespace "urn:netgate:xml:yang:netgate-hostif";
+    namespace "urn:netgate:xml:yang:netgate-host-interface";
     prefix "nghif";
+
+    import clixon-lib {
+	prefix "cl";
+    }
 
     import ietf-inet-types {
 	prefix "inet";
@@ -17,6 +21,10 @@ module netgate-host-interface {
 	prefix "ngcliext";
     }
 
+    import netgate-common {
+	prefix "ngcom";
+    }
+
     organization "Netgate";
 
     contact "Web: <http://www.netgate.com>";
@@ -24,8 +32,38 @@ module netgate-host-interface {
     description
 	"This YANG module provides a data model for host interfaces.
 
-	 Copyright 2018-2020 Rubicon Communications, LLC.
+	 Copyright 2018-2026 Rubicon Communications, LLC.
 	";
+
+    revision 2026-06-01 {
+	description
+	    "TNSR Release 26.06.";
+    }
+
+    revision 2025-10-01 {
+	description
+	    "TNSR Release 25.10.";
+    }
+
+    revision 2025-02-01 {
+	description
+	    "TNSR Release 25.02.";
+    }
+
+    revision 2024-06-01 {
+	description
+	    "TNSR Release 24.06.";
+    }
+
+    revision 2023-02-15 {
+	description
+	    "TNSR Release 23.02.";
+    }
+
+    revision 2022-02-15 {
+	description
+	    "TNSR Release 22.02.";
+    }
 
     revision 2021-06-15 {
 	description
@@ -77,10 +115,11 @@ module netgate-host-interface {
 	    }
 
 	    leaf description {
-		type string;
+		type ngcom:description-63;
 		description
 		    "A textual description of the host interface.";
 		ngcliext:node-fmt "^$% @@$n";
+		cl:ignore-compare;
 	    }
 
 	    leaf enabled {
@@ -104,33 +143,86 @@ module netgate-host-interface {
 	    }
 
 	    container ipv4 {
-		presence
-		    "Enables IPv4'";
 		description
 		    "Parameters for the IPv4 address family.";
 
-		container address {
-		    leaf-list ip {
-			type inet:ipv4-prefix;
-			description
-			    "An IPv4 prefix on the host interface.";
-			ngcliext:node-fmt "^ip address @@$n";
+		ngcliext:parent-fmt "^ip";
+
+		choice address-type {
+		    case dhcp {
+			container dhcp-client {
+
+			    ngcliext:parent-fmt "$< dhcp-client";
+
+			    leaf enabled {
+				type boolean;
+				description
+				    "Enable DHCP client on the host
+				     interface.";
+				ngcliext:node-op "bool";
+				ngcliext:node-fmt "|$< enable$n";
+			    }
+
+			    leaf hostname {
+				type inet:domain-name;
+				description
+				    "Hostname";
+				ngcliext:node-fmt "$< $% @@$n";
+			    }
+			}
+		    }
+
+		    case static {
+			container address {
+
+			    ngcliext:parent-fmt "$< address";
+
+			    leaf-list ip {
+				type inet:ipv4-prefix;
+				description
+				    "An IPv4 prefix on the host interface.";
+				ngcliext:node-fmt "$< @@$n";
+			    }
+			}
 		    }
 		}
 	    }
 
 	    container ipv6 {
-		presence
-		    "Enables IPv6";
 		description
 		    "Parameters for the IPv6 address family.";
 
-		container address {
-		    leaf-list ip {
-			type inet:ipv6-prefix;
-			description
-			    "An IPv6 prefix on the host interface.";
-			ngcliext:node-fmt "^ipv6 address @@$n";
+		ngcliext:parent-fmt "^ipv6";
+
+		choice address-type {
+		    case dhcp {
+			container dhcp-client {
+
+			    ngcliext:parent-fmt "$< dhcp-client";
+
+			    leaf enabled {
+				type boolean;
+				description
+				    "Enable DHCPv6 client on the host
+				     interface.";
+				ngcliext:node-op "bool";
+				ngcliext:node-fmt "|$< enable$n";
+			    }
+			}
+		    }
+
+		    case static {
+			container address {
+
+			    ngcliext:parent-fmt "$< address";
+
+			    leaf-list ip {
+				type inet:ipv6-prefix;
+				description
+				    "An IPv6 prefix on the host interface.";
+				ngcliext:node-fmt "$< @@$n";
+			    }
+			}
 		    }
 		}
 	    }
@@ -191,8 +283,6 @@ module netgate-host-interface {
 	    }
 
 	    container ipv4 {
-		presence
-		    "Enables IPv4'";
 		description
 		    "Parameters for the IPv4 address family.";
 
@@ -206,8 +296,6 @@ module netgate-host-interface {
 	    }
 
 	    container ipv6 {
-		presence
-		    "Enables IPv6";
 		description
 		    "Parameters for the IPv6 address family.";
 
@@ -218,6 +306,37 @@ module netgate-host-interface {
 			    "An IPv6 prefix on the host interface.";
 		    }
 		}
+	    }
+	}
+    }
+
+    rpc hostif-dhclient-control {
+        description
+	    "Systemd service controls";
+
+	input {
+	    leaf name {
+		type ngcom:host-if-name;
+		mandatory true;
+		description
+		    "Name of an interface";
+	    }
+	    leaf ipversion {
+		type ngcom:ip-address-family;
+		mandatory true;
+		description
+		    "IP version";
+	    }
+	    leaf operation {
+		type ngcom:service-operation;
+		mandatory true;
+		description
+		    "The operation to perform";
+	    }
+	}
+	output {
+	    leaf stdout {
+		type string;
 	    }
 	}
     }

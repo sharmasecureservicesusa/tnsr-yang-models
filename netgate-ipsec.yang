@@ -5,6 +5,10 @@ module netgate-ipsec {
     namespace "urn:netgate:xml:yang:netgate-ipsec";
     prefix "ngipsec";
 
+    import clixon-lib {
+	prefix "cl";
+    }
+
     import ietf-inet-types {
 	prefix "inet";
     }
@@ -17,6 +21,10 @@ module netgate-ipsec {
 	prefix "ngcom";
     }
 
+    import netgate-system {
+	prefix "ngsys";
+    }
+
     organization "Netgate";
 
     contact "Web: <http://www.netgate.com>";
@@ -25,8 +33,38 @@ module netgate-ipsec {
 	"This YANG module provides mappings of the CLI command structure
 	to the underlying data-model elements for the Netgate router.
 
-	Copyright 2016-2020 Rubicon Communications, LLC.
+	Copyright 2016-2023 Rubicon Communications, LLC.
 	";
+
+    revision 2024-02-01 {
+	description
+	    "TNSR Release 24.02.";
+    }
+
+    revision 2023-11-01 {
+	description
+	    "TNSR Release 23.11.";
+    }
+
+    revision 2023-02-15 {
+	description
+	    "TNSR Release 23.02.";
+    }
+
+    revision 2022-10-15 {
+	description
+	    "TNSR Release 22.10.";
+    }
+
+    revision 2022-06-15 {
+	description
+	    "TNSR Release 22.06.";
+    }
+
+    revision 2022-02-15 {
+	description
+	    "TNSR Release 22.02.";
+    }
 
     revision 2021-02-15 {
 	description
@@ -66,10 +104,6 @@ module netgate-ipsec {
 
     typedef ng-ike-encryption-algorithm-t {
 	type enumeration {
-	    enum 3des {
-		description
-		    "Triple-DES";
-	    }
 	    enum aes128 {
 		description
 		    "128 bit AES-CBC";
@@ -250,9 +284,9 @@ module netgate-ipsec {
 		description
 		    "256 bit AES-GCM with 16 byte ICV";
 	    }
-	    enum 3des {
+	    enum chacha20poly1305 {
 		description
-		    "Triple-DES";
+		    "256 bit ChaCha20/Poly1305 with 16 byte ICV";
 	    }
 	    enum aes128 {
 		description
@@ -274,10 +308,6 @@ module netgate-ipsec {
 
     typedef ng-ike-integrity-algorithm-t {
 	type enumeration {
-	    enum md5 {
-		description
-		    "MD5 96";
-	    }
 	    enum sha1 {
 		description
 		    "SHA1 96";
@@ -311,10 +341,6 @@ module netgate-ipsec {
 
     typedef dataplane-esp-integrity-algorithm-t {
 	type enumeration {
-	    enum md5 {
-		description
-		    "MD5 96";
-	    }
 	    enum sha1 {
 		description
 		    "SHA1 96";
@@ -405,20 +431,10 @@ module netgate-ipsec {
 
     typedef ng-pseudo-random-function-t {
 	type enumeration {
-	    enum prfmd5 {
-		value 1;
-		description
-		    "MD5 PRF";
-	    }
 	    enum prfsha1 {
 		value 2;
 		description
 		    "SHA1 PRF";
-	    }
-	    enum prfaesxcbc {
-		value 4;
-		description
-		    "AES128-XCBC PRF";
 	    }
 	    enum prfsha256 {
 		value 5;
@@ -434,11 +450,6 @@ module netgate-ipsec {
 		value 7;
 		description
 		    "SHA2-512 PRF";
-	    }
-	    enum prfaescmac {
-		value 8;
-		description
-		    "AES128-CMAC PRF";
 	    }
 	}
 	description
@@ -474,35 +485,6 @@ module netgate-ipsec {
 	}
     }
 
-    typedef authentication-method-t {
-	type enumeration {
-	    enum psk {
-		value 0;
-		description
-		    "Pre-Shared Key";
-	    }
-	    /* future support
-	       enum pubkey {
-	       value 1;
-	       description
-	       "Certificate";
-	       }
-	       enum xauth {
-	       value 2;
-	       description
-	       "IKEv1 extended auth";
-	       }
-	       enum eap {
-	       value 3;
-	       description
-	       "IKEv2 EAP auth";
-	       }
-	     */
-	}
-	description
-	    "Available authentication methods.";
-    }
-
     typedef connection-type-t {
 	type enumeration {
 	    enum initiator-only {
@@ -525,21 +507,6 @@ module netgate-ipsec {
 	}
 	description
 	    "Connection type for IKE session.";
-    }
-
-    typedef ike-phase1-mode-t {
-	type enumeration {
-	    enum main {
-		value 0;
-		description
-		    "IKEv1 phase 1 main mode exchange.";
-	    }
-	    enum aggressive {
-		value 1;
-		description
-		    "IKEv1 phase 1 aggressive mode exchange.";
-	    }
-	}
     }
 
     typedef ipsec-protocol-t {
@@ -669,6 +636,45 @@ module netgate-ipsec {
 	    "Type of IKE/IPsec peer";
     } 
 
+    typedef ike-unique-policy-t {
+	type enumeration {
+	    enum "never" {
+		description
+		    "Never enforce peer ID uniqueness.";
+	    }
+	    enum "no" {
+		description
+		    "Do not enforce peer ID uniqueness unless initial contact notify received.";
+	    }
+	    enum "keep" {
+		description
+		    "Enforce peer ID uniqueness - keep existing IKE SAs.";
+	    }
+	    enum "replace" {
+		description
+		    "Enforce peer ID uniqueness - replace existing IKE SAs.";
+	    }
+	}
+    }
+
+
+    rpc ike-control {
+	input {
+	    leaf operation {
+		mandatory true;
+		type ngcom:service-operation;
+		description
+		    "One of the strings 'start', 'stop', 'restart', " +
+		    "or 'status'.";
+	    }
+	}
+	output {
+	    leaf stdout {
+		type string;
+	    }
+	}
+    }
+
 
     rpc ike-coredump {
 	input {
@@ -689,7 +695,61 @@ module netgate-ipsec {
 
     container ipsec-config {
 
+	description
+	    "Internet Key Exchange (IKE) configuration for IPsec.";
+
 	ngcliext:parent-fmt "ipsec";
+
+	container global-options {
+	    description
+		"Global IPsec options.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    container eap-radius {
+		description
+		    "EAP-RADIUS plugin settings.";
+
+	        ngcliext:parent-fmt "$< $%";
+
+		leaf server-group {
+		    description
+			"The RADIUS server group for IPsec.";
+
+		    type leafref {
+			path "/ngsys:system/ngsys:auth/ngsys:server-groups/ngsys:server-group/ngsys:name";
+		    }
+		    must "/ngsys:system/ngsys:auth/ngsys:server-groups/ngsys:server-group[ngsys:name=current()]/ngsys:type = 'radius'" {
+			error-message "IPsec EAP-RADIUS server group must have type 'radius'";
+		    }
+		    ngcliext:node-fmt "$< $% @@$n";
+		}
+
+		container accounting {
+		    description
+			"RADIUS accounting settings.";
+
+	            ngcliext:parent-fmt "$< $%";
+
+		    leaf enabled {
+			description
+			    "If true, send accounting packets for remote access IPsec tunnels.";
+			type boolean;
+			ngcliext:node-op "bool";
+			ngcliext:node-fmt "|$< $%$n";
+		    }
+
+		    leaf interim-interval {
+			description
+			    "Seconds between interim updates.";
+			type uint16 {
+			    range "1..65535";
+			}
+			ngcliext:node-fmt "$< $% @@$n";
+		    }
+		}
+	    }
+	}
 
 	list tunnel {
 	    key "instance";
@@ -706,20 +766,12 @@ module netgate-ipsec {
 		    "Numeric identifier of tunnel";
 	    }
 
-	    leaf local-addr {
-		type inet:ip-address;
-		mandatory true;
+	    leaf description {
+		type ngcom:description-63;
 		description
-		    "IP address used locally to terminate tunnel.";
-		ngcliext:node-fmt "^local-address @@$n";
-	    }
-
-	    leaf remote-addr {
-		type inet:host;
-		mandatory true;
-		description
-		    "IP address or hostname of remote tunnel peer.";
-		ngcliext:node-fmt "^remote-address @@$n";
+		    "IPsec tunnel description";
+		ngcliext:node-fmt "^$% @@$n";
+		cl:ignore-compare;
 	    }
 
 	    leaf remote-type {
@@ -733,6 +785,13 @@ module netgate-ipsec {
 		type ipsec-tunnel-type-t;
 		default "interface";
 	    }
+
+	    leaf tunnel-enable {
+		type boolean;
+		default false;
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "^disable$n|^enable$n";
+		}
 
 	    container crypto {
 
@@ -791,6 +850,13 @@ module netgate-ipsec {
 			ngcliext:node-fmt "^$% @@$n";
 		    }
 
+		    leaf mobike {
+			type empty;
+			description
+			    "Enable MOBIKE mobility/multihoming extension.";
+			ngcliext:node-fmt "^$%$n";
+		    }
+
 		    leaf udp-encapsulation {
 			type boolean;
 			default false;
@@ -798,6 +864,13 @@ module netgate-ipsec {
 			    "Force UDP encapsulation.";
 			ngcliext:node-op "bool";
 			ngcliext:node-fmt "|^$%$n";
+		    }
+
+		    leaf unique-id-policy {
+			type ike-unique-policy-t;
+			description
+			    "Policy for enforcing uniqueness of remote peer ID.";
+			ngcliext:node-fmt "^$% @@$n";
 		    }
 
 		    list proposals {
@@ -825,7 +898,6 @@ module netgate-ipsec {
 
 			leaf integrity-algorithm {
 			    type ng-ike-integrity-algorithm-t;
-			    mandatory true;
 			    description
 				"IKE integrity algorithm.";
 			    ngcliext:node-fmt "^integrity @@$n";
@@ -912,19 +984,49 @@ module netgate-ipsec {
 				    authentications";
 			    }
 
-			    leaf type {
-				type authentication-method-t;
+			    choice auth-type-and-peer {
 				mandatory true;
-				description
-				    "The type of authentication used.";
-				ngcliext:node-fmt "^$% @@$n";
-			    }
 
-			    leaf psk {
-				type string;
-				description
-				    "Pre Shared Key";
-				ngcliext:node-fmt "^$% @@$n";
+				case psk-both {
+				    leaf psk {
+					type string;
+					description
+					    "Pre Shared Key";
+					ngcliext:node-fmt "^$% @@$n";
+				    }
+				}
+				case pubkey-local {
+				    leaf certificate {
+					type string;
+					description
+					    "Name of a certificate file";
+					ngcliext:node-fmt "^$% @@$n";
+				    }
+				}
+				case pubkey-remote {
+				    leaf ca-certificate {
+					type string;
+					description
+					    "Name of a CA certificate file";
+					ngcliext:node-fmt "^$% @@$n";
+				    }
+				}
+				case eap-tls-remote {
+				    leaf eap-tls-ca-certificate {
+					type string;
+					description
+					    "Name of a CA certificate file";
+					ngcliext:node-fmt "^$% @@$n";
+				    }
+				}
+				case eap-radius-remote {
+				    leaf eap-radius {
+					type empty;
+					description
+					    "Enable EAP-RADIUS using global settings";
+					ngcliext:node-fmt "^$%$n";
+				    }
+				}
 			    }
 			}
 		    }
@@ -1020,31 +1122,139 @@ module netgate-ipsec {
 			    ngcliext:node-fmt "^$% @@$n";
 			}
 
-			/* traffic selectors not used for interface-based */
 			list traffic-selector {
-			    key "number";
+			    key "ts-number";
 
 			    description
-				"Local and remote address ranges that match "+
-				"packets that should go over a policy-based "+
-				"IPsec tunnel.";
+				"Specification of traffic which should be "+
+				"routed through an IPsec tunnel.";
 
-			    leaf number {
+			    ngcliext:parent-fmt "^$% @{ts-number}";
+
+			    leaf ts-number {
 				type uint8;
 				description
 				    "Numeric identifier for traffic selector.";
 			    }
 
-			    leaf local-net {
-				type string;
+			    leaf local {
+				type inet:ip-prefix;
 				description
-				    "Local network prefix.";
+				    "Local IPv4 or IPv6 network prefix.";
+				ngcliext:node-fmt "$< $% @@$n";
+			    }
+			}
+		    }
+
+		    container remote-access {
+			description
+			    "Configurations for remote access VPN";
+
+			ngcliext:parent-fmt "^$%";
+
+			container address-pools {
+			    description
+				"Pools for assigning remote client addresses.";
+
+			    ngcliext:parent-fmt "$< $%";
+
+			    container ipv4-range {
+				description
+				    "Range of client virtual IPv4 addresses.";
+
+				ngcliext:parent-fmt "$< $%";
+
+				leaf first-address  {
+					description
+					    "First IPv4 address in range.";
+					type inet:ipv4-address-no-zone;
+					ngcliext:node-fmt "$< @@%{last-address}$n";
+				}
+				leaf last-address  {
+					description
+					    "Last IPv4 address in range.";
+					type inet:ipv4-address-no-zone;
+					ngcliext:sibling-fmt " to @@";
+				}
 			    }
 
-			    leaf remote-net {
-				type string;
+			    container ipv6-range {
 				description
-				    "Remote network prefix.";
+				    "Range of client virtual IPv6 addresses.";
+
+				ngcliext:parent-fmt "$< $%";
+
+				leaf first-address  {
+					description
+					    "First IPv6 address in range.";
+					type inet:ipv6-address-no-zone;
+					ngcliext:node-fmt "$< @@%{last-address}$n";
+				}
+				leaf last-address  {
+					description
+					    "Last IPv6 address in range.";
+					type inet:ipv6-address-no-zone;
+					ngcliext:sibling-fmt " to @@";
+				}
+			    }
+
+			    leaf radius {
+				description
+				    "Enable virtual IP address allocation " +
+				    "by radius server.";
+				type empty;
+				must "../../../authentication[peer='remote']/round/eap-radius" {
+				    error-message "Virtual IP addresses cannot be allocated by radius unless eap-radius authentication is enabled.";
+				}
+				ngcliext:node-fmt "$< $%$n";
+			    }
+			}
+			container dns {
+			    description
+				"DNS configurations.";
+
+			    ngcliext:parent-fmt "$< $%";
+
+			    list resolver {
+				description
+				    "Address of DNS resolvers to be "+
+				    "used by clients.";
+
+				ngcliext:parent-fmt "$< $% @{res-number}";
+
+				key "res-number";
+				leaf res-number {
+				    description
+					"Numeric identifier of resolver.";
+				    type uint8;
+				}
+				leaf address {
+				    description
+					"IPv4 or IPv6 address of resolver.";
+				    type inet:ip-address-no-zone;
+				    ngcliext:node-fmt "$< $% @@$n";
+				}
+			    }
+
+			    list internal-domain {
+				description
+				    "DNS domains which should be handled "+
+				    "by the configured resolvers.";
+
+				ngcliext:parent-fmt "$< $% @{domain-number}";
+
+				key "domain-number";
+				leaf domain-number {
+				    description
+					"Numeric identifier of domain.";
+				    type uint8;
+				}
+				leaf domain-name {
+				    description
+					"DNS domain name.";
+				    type inet:domain-name;
+				    ngcliext:node-fmt "$< $% @@$n";
+				}
 			    }
 			}
 		    }
@@ -1098,6 +1308,12 @@ module netgate-ipsec {
 		    "Tunnel number";
 	    }
 
+	    leaf description {
+		type ngcom:description-63;
+		description
+		    "IPsec tunnel description";
+	    }
+
 	    list "ike-sa" {
 		key "ike-unique-id";
 
@@ -1138,6 +1354,12 @@ module netgate-ipsec {
 		    type uint16;
 		    description
 			"Remote port";
+		}
+
+		leaf-list remote-virtual-addr {
+		    type inet:ip-address;
+		    description
+			"Virtual IP address assigned to a mobile client";
 		}
 
 		leaf version {

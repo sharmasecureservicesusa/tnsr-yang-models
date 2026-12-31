@@ -31,6 +31,72 @@ module netgate-dataplane {
 	 Copyright 2018-2020 Rubicon Communications, LLC.
 	";
 
+    revision 2026-10-02 {
+	description
+	    "Reject dpdk no-multi-seg with LRO or with MTUs that don't
+	     fit into a single buffer.";
+    }
+
+    revision 2026-10-01 {
+	description
+	    "TNSR Release 26.10.";
+    }
+
+    revision 2025-10-01 {
+	description
+	    "TNSR Release 25.10.";
+    }
+
+    revision 2025-06-01 {
+	description
+	    "TNSR Release 25.06.";
+    }
+
+    revision 2025-02-01 {
+	description
+	    "TNSR Release 25.02.";
+    }
+
+    revision 2024-02-02 {
+	description
+	    "TNSR Release 24.02.";
+    }
+
+    revision 2023-11-01 {
+	description
+	    "TNSR Release 23.11.";
+    }
+
+    revision 2023-06-01 {
+	description
+	    "TNSR Release 23.06.";
+    }
+
+    revision 2023-02-01 {
+	description
+	    "TNSR Release 23.02.";
+    }
+
+    revision 2022-10-15 {
+	description
+	    "TNSR Release 22.10.";
+    }
+
+    revision 2022-06-15 {
+	description
+	    "TNSR Release 22.06.";
+    }
+
+    revision 2022-02-15 {
+	description
+	    "TNSR Release 22.02.";
+    }
+
+    revision 2021-11-15 {
+	description
+	    "TNSR Release 21.11.";
+    }
+
     revision 2021-06-15 {
 	description
 	    "TNSR Release 21.07.";
@@ -165,35 +231,6 @@ module netgate-dataplane {
 	}
     }
 
-    typedef dataplane-scheduler-policy {
-	type enumeration {
-	    enum rr {
-		description
-		    "Round-robin scheduling.";
-	    }
-
-	    enum fifo {
-		description
-		    "First in-first out scheduling.";
-	    }
-
-	    enum batch {
-		description
-		    "Scheduling batch processes.";
-	    }
-
-	    enum idle {
-		description
-		    "Scheduling very low priority jobs.";
-	    }
-
-	    enum other {
-		description
-		    "Default Linux time-sharing scheduling.";
-	    }
-	}
-    }
-
     typedef log-level-type-t {
 	type enumeration {
 	    enum emerg {
@@ -291,6 +328,7 @@ module netgate-dataplane {
 	    "dataplane startup configurations";
 
 	ngcliext:parent-fmt "dataplane";
+	ngcliext:children-order "cpu unix ethernet buffers dpdk memory api-segment ip6 plugins statseg logging linux-cp";
 
 	container cpu {
 	    description
@@ -298,72 +336,72 @@ module netgate-dataplane {
 
 	    ngcliext:parent-fmt "$< $%";
 
-	    leaf workers {
-		type uint16;
-		description
-		    "Number of worker threads";
-		ngcliext:node-fmt "$< $% @@$n";
+	    must './main-core' {
+		error-message "Main core must be specified when using worker " +
+			      "threads";
 	    }
 
 	    leaf main-core {
-		type uint32;
+		type uint16;
 		description
 		    "Assign main thread to a specific core.";
+		must "not(../corelist-workers/corelist-worker[. = current()])" {
+		     error-message "Cannot configure main-core same as " +
+				   "corelist-worker.";
+		}
 		ngcliext:node-fmt "$< $% @@$n";
 	    }
 
+	    choice workers-type {
+		description
+		    "Number of workers or explicit list of worker thread core
+		     bindings.";
+
+		case workers {
+		    leaf workers {
+			type uint16;
+			description
+			    "Number of worker threads";
+			ngcliext:node-fmt "$< $% @@$n";
+		    }
+		}
+		case corelist-workers {
+		    container corelist-workers {
+
+			ngcliext:parent-fmt "$< $%";
+
+			leaf-list corelist-worker {
+			type uint16;
+			description
+			    "Place worker threads according to the
+			    list of cores.";
+			ngcliext:node-fmt "$< @@$n";
+			}
+		    }
+		}
+	    }
+
 	    leaf skip-cores {
-		type uint32 {
+		type uint16 {
 		    range "1..max";
 		}
 		description
 		    "Sets number of CPU core(s) to be skipped.";
 		ngcliext:node-fmt "$< $% @@$n";
 	    }
+	}
 
-	    choice core-workers {
-		case coremask {
-		    leaf coremask-workers {
-			type uint64 {
-			    range "1..max";
-			}
-			description
-			    "Place worker threads according to the
-			     bitmap hex-mask.";
-			ngcliext:node-fmt "$< $% @@$n";
-		    }
-		}
+	container unix {
+	    description
+		"VPP unix section";
 
-		case corelist {
-		    container corelist-workers {
+	    ngcliext:parent-fmt "$< $%";
 
-		        ngcliext:parent-fmt "$< $%";
-
-			leaf-list corelist-worker {
-			    type uint32;
-			    description
-				"Place worker threads according to the
-				 list of cores.";
-			    ngcliext:node-fmt "$< @@$n";
-			}
-		    }
-		}
-	    }
-
-	    leaf scheduler-policy {
-		type dataplane-scheduler-policy;
+	    leaf poll-sleep-usec {
+		type uint32;
+		units "microseconds";
 		description
-		    "Scheduling algorithm.";
-		ngcliext:node-fmt "$< $% @@$n";
-	    }
-
-	    leaf scheduler-priority {
-		type uint32 {
-		    range "1..99";
-		}
-		description
-		    "Scheduling priority. Only valid if the 'scheduler-policy'
-		     is set to 'fifo' or 'rr'.";
+		    "Sleep time for main loop poll.";
 		ngcliext:node-fmt "$< $% @@$n";
 	    }
 	}
@@ -416,25 +454,13 @@ module netgate-dataplane {
 		    ngcliext:child-fmt "dev @@";
 		}
 
-		leaf default {
-		    type boolean;
-		    description
-			"Default settings for device";
-		}
-
 		leaf device-type {
 		    type device-type-t;
 		    description
 			"The type of the device.";
     		    ngcliext:child-fmt "@@";
-		    ngcliext:node-op "test-set:%{name}%{num-rx-desc}%{num-tx-desc}%{num-rx-queues}%{num-tx-queues}%{tso}%{vlan-strip-offload}";
+		    ngcliext:node-op "test-set:%{name}%{devargs}%{num-rx-desc}%{num-tx-desc}%{num-rx-queues}%{num-tx-queues}%{tso}";
 		    ngcliext:node-fmt "$<$n|";
-		}
-
-		leaf present {
-		    type boolean;
-		    description
-			"Device enabled, no attributes necessarily set";
 		}
 
 		leaf name {
@@ -447,6 +473,26 @@ module netgate-dataplane {
 		    }
 		    ngcliext:node-fmt "$< $% @@$n";
 		    ngcliext:sibling-fmt "@@";
+		}
+
+		container devargs {
+		    description
+			    "A list of name=value pairs provided
+			     to a white-listed device.";
+
+		    ngcliext:parent-fmt "$< $%";
+		    ngcliext:sibling-fmt "devargs";
+
+		    leaf-list arg {
+			type string {
+			     pattern "[^=]+=[^=]+";
+			    length "1..128";
+			}
+			description
+			    "A single name=value pair.";
+			ngcliext:child-fmt "@@";
+			ngcliext:node-fmt "$< @@$n";
+		    }
 		}
 
 		leaf num-rx-desc {
@@ -488,14 +534,6 @@ module netgate-dataplane {
 		    ngcliext:node-fmt "$< $% @@$n";
 		    ngcliext:sibling-fmt "@@";
 		}
-
-		leaf vlan-strip-offload {
-		    type string;
-		    description
-			"VLAN strip offload on/off";
-		    ngcliext:node-fmt "$< $% @@$n";
-		    ngcliext:sibling-fmt "@@";
-		}
 	    }
 
 	    leaf dpdk-log-level {
@@ -503,15 +541,6 @@ module netgate-dataplane {
 		description
 		    "DPDK log level";
 		ngcliext:node-fmt "$< log-level @@$n";
-	    }
-
-	    leaf num-mem-channels {
-		type uint16 {
-		    range "1..65535";
-		}
-		description
-		    "Number of memory channels. Default is 4";
-		ngcliext:node-fmt "$< $% @@$n";
 	    }
 
 	    leaf decimal-interface-names {
@@ -532,6 +561,36 @@ module netgate-dataplane {
 
 	    leaf no-multi-seg {
 		type boolean;
+		/*
+		 * Interfaces without an MTU of their own use the ethernet
+		 * default-mtu (1500 when not configured). It must leave room
+		 * for the Ethernet header and two VLAN tags (22 bytes) in a
+		 * buffer, as the interface MTU must in netgate-interface.
+		 * The buffer data size is 2048 when not configured.
+		 */
+		must "current() = 'false' or "
+		   + "(not(../../buffers/default-data-size) and "
+		   + "(not(../../ethernet/default-mtu) or "
+		   + "../../ethernet/default-mtu <= 2026)) or "
+		   + "(not(../../ethernet/default-mtu) and "
+		   + "../../buffers/default-data-size >= 1522) or "
+		   + "../../ethernet/default-mtu <= "
+		   + "../../buffers/default-data-size - 22" {
+		    error-message
+			"With dataplane dpdk no-multi-seg, the dataplane "
+		      + "ethernet default-mtu must not exceed the dataplane "
+		      + "buffers default-data-size minus 22 (2026 when "
+		      + "default-data-size is not configured)";
+		}
+		/*
+		 * LRO merges TCP segments into frames of up to 64 KB, which
+		 * NIC drivers deliver as chains of buffers.
+		 */
+		must "current() = 'false' or not(../lro = 'true')" {
+		    error-message
+			"dataplane dpdk lro needs multi-segment buffers and "
+		      + "can't be combined with dataplane dpdk no-multi-seg";
+		}
 		description
 		    "Disable mutli-segment buffers.";
 		ngcliext:node-op "bool";
@@ -546,6 +605,22 @@ module netgate-dataplane {
 		ngcliext:node-fmt "|$< $%$n";
 	    }
 
+	    leaf outer-checksum-offload {
+		type boolean;
+		description
+		    "Enable hardware checksum offload for tunnel packets.";
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "|$< $%$n";
+	    }
+
+	    leaf lro {
+		type boolean;
+		description
+		    "Enable large receive offload.";
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "|$< $%$n";
+	    }
+
 	    leaf no-pci {
 		type boolean;
 		description
@@ -556,6 +631,7 @@ module netgate-dataplane {
 
 	    leaf uio-driver {
 		type uio-driver-t;
+		default vfio-pci;
 		description
 		    "Name of the uio driver";
 		ngcliext:node-fmt "$< $% @@$n";
@@ -565,15 +641,6 @@ module netgate-dataplane {
 		type iova-mode-t;
 		description
 		    "IO virtual addresses mode";
-		ngcliext:node-fmt "$< $% @@$n";
-	    }
-
-	    leaf num-crypto-mbufs {
-		    type uint32 {
-			range "1..4294967295";
-		    }
-		    description
-			"Number of crypto buffers.";
 		ngcliext:node-fmt "$< $% @@$n";
 	    }
 
@@ -603,10 +670,56 @@ module netgate-dataplane {
 
 	    leaf main-heap-page-size {
 		type ngcom:memory-page-size;
+		default "2m";
 		description
 		    "Size of page in main heap. Should be a number. "+
 		    "Optionally followed by a specified of k, m, or g, "+
 		    "to indicate kilo, mega, or giga bytes. ";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
+	}
+
+	container api-segment {
+	    description
+		"VPP API segment configuration";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf api-size {
+		type ngcom:memory-size-string;
+		default "16M";
+		description
+		    "The API shared memory size in bytes. An optional
+		     K, M, or G suffix is allowed.  Default is 16M.  The API
+		     memory size must be smaller than the global-size.";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
+
+	    leaf global-size {
+		type ngcom:memory-size-string;
+		default "64M";
+		description
+		    "The global memory size in bytes. An optional
+		     K, M, or G suffix is allowed.  Default is 64M.  The
+		     global memory size must be larger than the api-size.";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
+
+	    leaf api-pvt-heap-size {
+		type ngcom:memory-size-string;
+		default "128K";
+		description
+		    "The API private heap size in bytes. An optional
+		     K, M, or G suffix is allowed.  Default is 128K.";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
+
+	    leaf global-pvt-heap-size {
+		type ngcom:memory-size-string;
+		default "128K";
+		description
+		    "The global private heap size in bytes. An optional
+		     K, M, or G suffix is allowed.  Default is 128K.";
 		ngcliext:node-fmt "$< $% @@$n";
 	    }
 	}
@@ -657,6 +770,24 @@ module netgate-dataplane {
 		    "Optionally followed by a specified of k, m, or g, "+
 		    "to indicate kilo, mega, or giga bytes. ";
 		ngcliext:node-fmt "$< $% @@$n";
+	    }
+	}
+
+	container plugins {
+	    description
+		"VPP plugins";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf-list plugin {
+	        description "List of additional VPP plugins.
+			    Short plugin name matches name_plugin.so file";
+		type string {
+		    pattern '[0-9a-zA-Z._-]+';
+		    length "1..63";
+		}
+
+		ngcliext:node-fmt "$< $% @@ enable$n";
 	    }
 	}
 
@@ -718,7 +849,7 @@ module netgate-dataplane {
 
 	    leaf unthrottle-time {
 		type int32 {
-		    range "0..max";
+		    range "-1..max";
 		}
 		description
 		    "Message unthrottling time (in seconds). ";
@@ -735,8 +866,9 @@ module netgate-dataplane {
 
 	    leaf default-syslog-log-level {
 		type log-level-type-t;
+		default notice;
 		description
-		    "Defailt log level to process messages into the syslog. "+
+		    "Default log level to process messages into the syslog. "+
 		    "Message will be preocessed to syslog if log level "+
 		    "is less then or equal to the message's log level.";
 		ngcliext:node-fmt "$< $% @@$n";
@@ -770,6 +902,27 @@ module netgate-dataplane {
 		     messages.";
 		ngcliext:node-fmt "$< $% @@$n";
 	    }
+
+	    leaf num-rx-queues {
+		type uint16 {
+		    range "1..256";
+		}
+		default "1";
+		description
+		    "Number of receive queues created on linux-cp tap and
+		     tun interfaces.";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
+
+	    leaf num-tx-queues {
+		type uint16 {
+		    range "1..256";
+		}
+		description
+		    "Number of transmit queues created on linux-cp tap and
+		     tun interfaces.";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
 	}
     }
 
@@ -778,6 +931,15 @@ module netgate-dataplane {
 
 	description
 	    "dataplane state";
+
+	leaf config-synced {
+	    type boolean;
+	    description
+		"True when the running configuration has been fully
+		 applied to the running VPP instance.  False or absent
+		 while VPP is down or starting, or while a configuration
+		 replay is pending after a VPP start or restart.";
+	}
 
 	container cpu {
 	    description

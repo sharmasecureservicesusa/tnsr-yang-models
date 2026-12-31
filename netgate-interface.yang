@@ -5,6 +5,10 @@ module netgate-interface {
     namespace "urn:netgate:xml:yang:netgate-interface";
     prefix "ngif";
 
+    import clixon-lib {
+	prefix "cl";
+    }
+
     import ietf-inet-types {
 	prefix "inet";
     }
@@ -21,8 +25,12 @@ module netgate-interface {
 	prefix "ngcom";
     }
 
-    import netgate-nat {
-	prefix "ngnat";
+    import netgate-macip {
+	prefix "ngmacip";
+    }
+
+    import netgate-dataplane {
+	prefix "ngdataplane";
     }
 
     organization "Netgate";
@@ -32,8 +40,68 @@ module netgate-interface {
     description
 	"This YANG module provides a data model for network interfaces.
 
-	 Copyright 2017-2020 Rubicon Communications, LLC.
+	 Copyright 2017-2025 Rubicon Communications, LLC.
 	";
+
+    revision 2025-10-02 {
+	description
+	    "TNSR Release 25.10.";
+    }
+
+    revision 2025-06-02 {
+	description
+	    "TNSR Release 25.06.";
+    }
+
+    revision 2025-02-01 {
+	description
+	    "TNSR Release 25.02.";
+    }
+
+    revision 2024-10-01 {
+	description
+	    "TNSR Release 24.10.";
+    }
+
+    revision 2024-06-02 {
+	description
+	    "TNSR Release 24.06.";
+    }
+
+    revision 2023-11-01 {
+	description
+	    "TNSR Release 23.11.";
+    }
+
+    revision 2023-06-01 {
+	description
+	    "TNSR Release 23.06.";
+    }
+
+    revision 2023-02-01 {
+	description
+	    "TNSR Release 23.02.";
+    }
+
+    revision 2022-10-15 {
+	description
+	    "TNSR Release 22.10.";
+    }
+
+    revision 2022-06-15 {
+	description
+	    "TNSR Release 22.06.";
+    }
+
+    revision 2022-02-15 {
+	description
+	    "TNSR Release 22.02.";
+    }
+
+    revision 2021-11-15 {
+	description
+	    "TNSR Release 21.11.";
+    }
 
     revision 2021-06-15 {
 	description
@@ -215,6 +283,23 @@ module netgate-interface {
 	}
     }
 
+    typedef intf-rx-mode {
+	type enumeration {
+	    enum polling {
+		description
+		    "polling";
+	    }
+	    enum interrupt {
+		description
+		    "interrupt";
+	    }
+	    enum adaptive {
+		description
+		    "adaptive";
+	    }
+	}
+    }
+
     typedef bond-load-balance {
 	type enumeration {
 	    enum l2 {
@@ -378,6 +463,19 @@ module netgate-interface {
 	}
     }
 
+    typedef memif-mode {
+	type enumeration {
+	    enum ethernet {
+		description
+		    "Ethernet mode";
+	    }
+	    enum ip {
+		description
+		    "IP mode";
+	    }
+	}
+    }
+
     rpc clear-interface-counters {
 	input {
 	    leaf interface {
@@ -401,6 +499,8 @@ module netgate-interface {
 	description
 	    "Interface configuration parameters.";
 
+	ngcliext:children-top-sort "interface-ts"; 
+
 	list interface {
 	    key "name";
 
@@ -419,13 +519,12 @@ module netgate-interface {
 	    }
 
 	    leaf description {
-		type string {
-		  length "1..63";
-		}
+		type ngcom:description-63;
 		description
 		    "A textual description of the interface.";
 		ngcliext:context "intf-interfaces";
 		ngcliext:node-fmt "^$% @@$n";
+		cl:ignore-compare;
 	    }
 
 	    leaf enabled {
@@ -443,19 +542,29 @@ module netgate-interface {
 		    range "0 | 68..max";
 		}
 		units octets;
+		/*
+		 * With no-multi-seg, a received frame must fit into a single
+		 * buffer: the MTU plus 22 (the Ethernet header and two VLAN
+		 * tags) must not exceed the buffer data size, which is 2048
+		 * when not configured. VPP refuses larger MTUs. The ethernet
+		 * default-mtu is checked in netgate-dataplane.
+		 */
+		must "not(/ngdataplane:dataplane-config/ngdataplane:dpdk/"
+		   + "ngdataplane:no-multi-seg = 'true') or "
+		   + "(not(/ngdataplane:dataplane-config/ngdataplane:buffers/"
+		   + "ngdataplane:default-data-size) and current() <= 2026) or "
+		   + "current() <= /ngdataplane:dataplane-config/"
+		   + "ngdataplane:buffers/ngdataplane:default-data-size - 22" {
+		    error-message
+			"With dataplane dpdk no-multi-seg, the MTU must not "
+		      + "exceed the dataplane buffers default-data-size minus "
+		      + "22 (2026 when default-data-size is not configured)";
+		}
 		description
 		    "The size, in octets, of the largest packet that the
 		     interface will send and receive.";
 		ngcliext:context "intf-interfaces";
 		ngcliext:node-fmt "^$% @@$n";
-	    }
-
-	    leaf nat-interface {
-		type ngnat:nat-side;
-		description
-		    "NAT role.";
-		ngcliext:context "intf-interfaces";
-		ngcliext:node-fmt "^ip nat @@$n";
 	    }
 
 	    leaf mac-address {
@@ -474,6 +583,22 @@ module netgate-interface {
 		     this field names that host tap interface.";
 	    }
 
+	    leaf rx-mode {
+		type ngif:intf-rx-mode;
+		must 'not(starts-with(../name, "BondEthernet"))' {
+		    error-message
+			"Cannot set rx-mode for a bond interface.";
+		}
+		must 'not(starts-with(../name, "loop"))' {
+		    error-message
+			"Cannot set rx-mode for a loopback interface.";
+		}
+		description
+		    "Rx mode";
+		ngcliext:context "intf-interfaces";
+		ngcliext:node-fmt "^$% @@$n";
+	    }
+
 	    leaf vrf {
 		type ngcom:rt-identifier-15;
 		description
@@ -483,13 +608,12 @@ module netgate-interface {
 	    }
 
 	    container ipv4 {
+		presence
+		    "Enables IPv4";
 		description
 		    "Parameters for the IPv4 address family.";
 
 		ngcliext:parent-fmt "^ip";
-
-		presence
-		    "make container work the way code expects";
 		
 		container address {
 		    ngcliext:context "intf-interfaces";
@@ -576,16 +700,36 @@ module netgate-interface {
 			}
 		    }
 		}
+
+		leaf unnumbered {
+		    type ngcom:if-identifier-63 {
+			path "/ngif:interfaces-config"
+			    + "/ngif:interface"
+			    + "/ngif:name";
+		    }
+		    must 'not(../address)' {
+			error-message "Unnumbered interfaces cannot have an address.";
+		    }
+		    must 'current() != ../../name' {
+			error-message "Unnumbered interfaces cannot refer to itself.";
+		    }
+		    description
+			    "This interface this interfaces is associated with.";
+		    ngcliext:context "intf-interfaces";
+		    ngcliext:node-fmt "$< $% @@$n";
+		}
 	    }
 
 	    container ipv6 {
+		presence
+		    "Enables IPv6";
 		description
 		    "Parameters for the IPv6 address family.";
-
+		must './ngif:mtu or ../ngif:mtu >= 1280 or /ngdataplane:dataplane-config/ngdataplane:ethernet/ngdataplane:default-mtu >= 1280' {
+		    error-message
+			"IPv6 mandates an MTU 1280 or greater";
+		}
 		ngcliext:parent-fmt "^ipv6";
-
-		presence
-		    "make container work the way code expects";
 		
 		container address {
 		    ngcliext:context "intf-interfaces";
@@ -719,6 +863,11 @@ module netgate-interface {
 		ngcliext:node-fmt "^dhcp client ipv4";
 		ngcliext:post-node-fmt "$n";
 
+		must "not(../ipv4/ngif:unnumbered)" {
+		    error-message
+		        "DHCP client cannot be on an unnumbered interface";
+		}
+
 		leaf enable {
 		    type boolean;
 		    default false;
@@ -820,7 +969,12 @@ module netgate-interface {
 		    ngcliext:node-fmt "^access-list macip @{macip-name}$n";
 
 		    leaf macip-name {
-			type string;
+			type leafref {
+			    path "/ngmacip:macip-config"
+			        + "/ngmacip:macip-table"
+			        + "/ngmacip:macip-list"
+				+ "/ngmacip:macip-name";
+			}
 			description
 			    "This name references at most one MACIP ingress
 			     rule-set from the ACL MACIP tables.";
@@ -842,6 +996,8 @@ module netgate-interface {
 		    "Indicates this interface has LLDP configured";
 
 		ngcliext:context "intf-interfaces";
+		ngcliext:node-op "test-set:@{port-name}@{management}";
+		ngcliext:node-fmt "^lldp$n|";
 
 		leaf port-name {
 		    type string;
@@ -866,7 +1022,7 @@ module netgate-interface {
 		    }
 
 		    leaf oid {
-			type string;
+			type ngcom:object-id-128;
 			description
 			    "Management object ID.";
 			ngcliext:node-fmt "^lldp management oid @@$n";
@@ -883,6 +1039,16 @@ module netgate-interface {
 		     contains the corresponding bond ID and slave options.";
 
 		ngcliext:context "intf-interfaces";
+
+		must "not(../ipv4)" {
+		    error-message "IPv4 config not allowed on bond slave interfaces.";
+		}
+		must "not(../ipv6)" {
+		    error-message "IPv6 config not allowed on bond slave interfaces.";
+		}
+		must "not(../mac-address or ../vrf or ../bridge or ../dhcp-client or ../access-list or ../lldp or ../map or ../vlan-tag-rewrite)" {
+		    error-message "Invalid configuration on bond slave interface.";
+		}
 
 		leaf instance {
 		    type uint32;
@@ -1010,12 +1176,11 @@ module netgate-interface {
 		}
 
 		leaf description {
-		    type string {
-			length "1..63";
-		    }
+		    type ngcom:description-63;
 		    description
 			"A textual description of the bridge.";
 		    ngcliext:node-fmt "^$% @@$n";
+		    cl:ignore-compare;
 		}
 
 		leaf flood {
@@ -1134,10 +1299,11 @@ module netgate-interface {
 		}
 
 		leaf description {
-		    type string;
+		    type ngcom:description-63;
 		    description
 			"A user description of the Loopback.";
 		    ngcliext:node-fmt "^$% @@$n";
+		    cl:ignore-compare;
 		}
 	    }
 	}
@@ -1221,7 +1387,8 @@ module netgate-interface {
 		}
 
 		leaf mode {
-		    type string;
+		    type memif-mode;
+		    mandatory true;
 		    description
 			"Should be 'ethernet', 'IP' or 'punt/inject'.";
 		    ngcliext:node-fmt "^$% @@$n";
@@ -1246,28 +1413,47 @@ module netgate-interface {
 		    description
 			"The secret is used to match and authenticate
 			 the other end of the connection.";
-		    ngcliext:node-fmt "^$% @@$n";
+		    ngcliext:node-fmt "^$% $q@@$q$n";
 		}
 
-		container client {
-		    presence
-			"If present, the role of this memif is 'client'.
-			 If not present, the role is 'server'.";
+		choice role {
+		    mandatory true;
+		    description
+			"Interface role (client or server).";
+		    case client {
+			container client {
+			    presence
+				"If present, the role of this memif is 'client'.";
 
-		    ngcliext:node-fmt "^role client%{rx-queues}%{tx-queues}$n";
+			    ngcliext:node-fmt "^role client$n";
+			    ngcliext:parent-fmt "^role client";
 
-		    leaf rx-queues {
-			type uint8;
-			description
-			    "The number of slave rx queues.";
-			ngcliext:sibling-fmt " $% @@";
+			    leaf rx-queues {
+				type uint8 {
+				    range "1..255";
+				}
+				description
+				    "The number of slave rx queues.";
+				ngcliext:node-fmt "$< $% @@$n";
+			    }
+
+			    leaf tx-queues {
+				type uint8 {
+				    range "1..255";
+				}
+				description
+				    "The number of slave tx queues.";
+				ngcliext:node-fmt "$< $% @@$n";
+			    }
+			}
 		    }
+		    case server {
+			container server {
+			    presence
+				"If present, the role of this memif is 'server'.";
 
-		    leaf tx-queues {
-			type uint8;
-			description
-			    "The number of slave tx queues.";
-			ngcliext:sibling-fmt " $% @@";
+			    ngcliext:node-fmt "^role server$n";
+			}
 		    }
 		}
 	    }
@@ -1294,7 +1480,9 @@ module netgate-interface {
 		}
 
 		leaf subid {
-		    type uint32;
+		    type uint32 {
+			range "0..4294967294";
+		    }
 		    description
 			"The subinterface id.  It is often also the (outer)
 			 VLAN tag value, though they can be different.";
@@ -1334,10 +1522,12 @@ module netgate-interface {
 		    }
 
 		    leaf outer-vlan-id {
-			type intf-vlan-id;
+	    		type uint16 {
+			    range "1..4095";
+	    		}
 			description
 			    "The outer vlan tag id.  It can be an integer
-			     between 1 and 4095 inclusive, or the word 'any'.";
+			     between 1 and 4095 inclusive.";
 			ngcliext:node-op "test-set:%{dot1ad}";
 			ngcliext:node-fmt "^outer-dot1q @@$n|^outer-dot1ad @@$n";
 		    }
@@ -1361,6 +1551,8 @@ module netgate-interface {
 
 	    list tap {
 		key "host-name";
+		unique "instance";
+
 		description
 		    "Unique identifing host tap name.";
 
@@ -1424,7 +1616,10 @@ module netgate-interface {
 		}
 
 		leaf instance {
-		    type uint32;
+		    type uint32 {
+			range "0..4095";
+		    }
+		    mandatory true;
 		    description
 			"The tap instance number.";
 		    ngcliext:node-fmt "^$% @@$n";
@@ -1583,11 +1778,12 @@ module netgate-interface {
 		    interface.";
 	    }
 
-	    leaf nat-side {
-		type string;
+	    leaf vrf {
+		type ngcom:rt-identifier-63;
 		description
-		    "If used as a NAT interface, either 'inside'
-		     'outside', or 'both'.";
+		    "If present, this is the name of the Route Table
+		     to which this interface is bound.  If not present,
+		     the IF uses the Default Route Table.";
 	    }
 
 	    container ipv4 {
@@ -1595,14 +1791,6 @@ module netgate-interface {
 		    "Enables IPv4'";
 		description
 		    "IPv4 address family state information.";
-
-		leaf route-table-name {
-		    type ngcom:rt-identifier-63;
-		    description
-			"If present, this is the name of the IPv4 Route Table
-			 to which this interface is bound.  If not present,
-			 the IF uses the Default Route Table.";
-		}
 
 		container address {
 		    leaf-list ip {
@@ -1644,6 +1832,12 @@ module netgate-interface {
 			}
 		    }
 		}
+
+		leaf unnumbered {
+		    type string;
+		    description
+			"This interface this interfaces is associated with.";
+		}
 	    }
 
 	    container ipv6 {
@@ -1651,14 +1845,6 @@ module netgate-interface {
 		    "Enables IPv6";
 		description
 		    "IPv6 address family state information.";
-
-		leaf route-table-name {
-		    type ngcom:rt-identifier-63;
-		    description
-			"If present, this is the name of the IPv6 Route Table
-			 to which this interface is bound.  If not present,
-			 the IF uses the Default Route Table.";
-		}
 
 		container address {
 		    leaf-list ip {
@@ -1699,6 +1885,71 @@ module netgate-interface {
 				"The directions to which the MSS applies.";
 			}
 		    }
+		}
+	    }
+
+	    container subif {
+		description
+		    "These fields all contribute to the subinterface
+		     definition for VLAN handling.";
+
+		leaf subid {
+		    type uint32 {
+			range "0..4294967294";
+		    }
+		    description
+			"The subinterface id.  It is often also the (outer)
+			 VLAN tag value, though they can be different.";
+		}
+
+		leaf dot1ad {
+		    type boolean;
+		    description
+			"By default the outer tag is dot1q.  If this
+			 value is true, it is instead dot1ad.";
+		}
+
+		leaf dot1ah {
+		    type boolean;
+		    description
+			"If true, it is dot1ah.";
+		}
+
+		leaf exact-match {
+		    type boolean;
+		    description
+			"By default matching is non-exact.  If this
+			 value is true, matching is exact.";
+		}
+
+		leaf default {
+		    type boolean;
+		    description
+			"The default subinterface is associated with a
+			 packet that did not match any other configured
+			 subinterface on this interface.";
+		}
+
+		leaf number-of-tags {
+		    type uint8 {
+			range "0..2";
+		    }
+		    description
+			"The number of VLAN tags.";
+		}
+
+		leaf outer-vlan-id {
+		    type intf-vlan-id;
+		    description
+			"The outer vlan tag id.  It can be an integer
+			 between 1 and 4095 inclusive, or the word 'any'.";
+		}
+
+		leaf inner-vlan-id {
+		    type intf-vlan-id;
+		    description
+			"The inner vlan tag id.  It can be an integer
+			 between 1 and 4095 inclusive, or the word 'any'.";
 		}
 	    }
 
@@ -1891,6 +2142,35 @@ module netgate-interface {
 			"The number of packets dropped due to no receive
 			 buffers on this interface.";
 		}
+
+    		leaf rx-bits-average {
+    		    type uint64;
+    		    description
+    			"The average number of bits/second received over
+    			 the last five minutes.";
+    		}
+    
+    		leaf rx-packets-average {
+    		    type uint64;
+    		    description
+    			"The average number of packets/second received over
+    			 the last five minutes.";
+    		}
+    
+    		leaf tx-bits-average {
+    		    type uint64;
+    		    description
+    			"The average number of bits/second sent over
+    			 the last five minutes.";
+    		}
+    
+    		leaf tx-packets-average {
+    		    type uint64;
+    		    description
+    			"The average number of packets/second sent over
+    			 the last five minutes.";
+    		}
+
 	    }
 
 	    container access-list {
@@ -2348,7 +2628,9 @@ module netgate-interface {
 		}
 
 		leaf instance {
-		    type uint32;
+		    type uint32 {
+			range "0..8192";
+		    }
 		    description
 			"The tap instance number.";
 		}

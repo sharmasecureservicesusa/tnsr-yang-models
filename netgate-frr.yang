@@ -5,6 +5,10 @@ module netgate-frr {
     namespace "urn:netgate:xml:yang:netgate-frr";
     prefix "ngfrr";
 
+    import clixon-lib {
+	prefix "cl";
+    }
+
     import ietf-inet-types {
 	prefix "inet";
     }
@@ -15,10 +19,6 @@ module netgate-frr {
 
     import netgate-common {
 	prefix "ngcom";
-    }
-
-    import netgate-bgp {
-	prefix "ngbgp";
     }
 
     import netgate-frr-types {
@@ -37,8 +37,63 @@ module netgate-frr {
 	"This YANG module provides a Netgate-defined data-model
 	 for FRR data.
 
-	 Copyright 2017-2020 Rubicon Communications, LLC.
+	 Copyright 2017-2026 Rubicon Communications, LLC.
 	 ";
+
+    revision 2026-10-02 {
+	description
+	    "TNSR Release 26.10.";
+    }
+
+    revision 2026-10-01 {
+	description
+	    "TNSR Release 26.10.";
+    }
+
+    revision 2026-02-01 {
+	description
+	    "TNSR Release 26.02.";
+    }
+
+    revision 2025-06-01 {
+	description
+	    "TNSR Release 25.06.";
+    }
+
+    revision 2025-02-01 {
+	description
+	    "TNSR Release 25.02.";
+    }
+
+    revision 2024-06-01 {
+	description
+	    "TNSR Release 24.06.";
+    }
+
+    revision 2023-06-01 {
+	description
+	    "TNSR Release 23.06.";
+    }
+
+    revision 2023-02-16 {
+	description
+	    "TNSR Release 23.02.";
+    }
+
+    revision 2022-10-15 {
+	description
+	    "TNSR Release 22.10.";
+    }
+
+    revision 2022-02-15 {
+	description
+	    "TNSR Release 22.02.";
+    }
+
+    revision 2021-11-15 {
+	description
+	    "TNSR Release 21.11.";
+    }
 
     revision 2021-06-15 {
 	description
@@ -86,6 +141,29 @@ module netgate-frr {
     }
 
 
+    typedef frr-show-request {
+	type enumeration {
+	    enum config-file {
+		description
+		    "FRR Configuration File";
+	    }
+	}
+    }
+
+    typedef ospf6-metric-type {
+	type enumeration {
+	    enum type-1 {
+		description
+		    "OSPF6 metric-type type-1.";
+	    }
+
+	    enum type-2 {
+		description
+		    "OSPF6 metric-type type-2.";
+	    }
+	}
+    }
+
     typedef zebra-packet-send-recv {
 	type enumeration {
 	    enum send {
@@ -108,7 +186,6 @@ module netgate-frr {
 	    }
 	}
     }
-
 
     grouping zebra-packet-send-recv {
 	description
@@ -135,15 +212,15 @@ module netgate-frr {
 	    description
 		"Debug packets sent or received.
 		Missing is both.";
-	    ngcliext:node-fmt " @@%{detail}";
+	    ngcliext:node-fmt " @@";
 	}
 
 	leaf detail {
 	    type boolean;
 	    description
 		"Debug packets in detail.";
-	    ngcliext:sibling-op "bool";
-	    ngcliext:sibling-fmt "| detail";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "| $%";
 	}
     }
 
@@ -189,6 +266,21 @@ module netgate-frr {
 	}
     }
 
+    rpc frr-show {
+	input {
+	    leaf request {
+		type frr-show-request;
+		description
+		    "An FRR show request type.";
+	    }
+	}
+	output {
+	    leaf stdout {
+		type string;
+	    }
+	}
+    }
+
     rpc zebra-show {
 	input {
 	    leaf request {
@@ -204,7 +296,45 @@ module netgate-frr {
 	}
     }
 
+    rpc mgmtd-show {
+	input {
+	    leaf request {
+		type zebra-show-request;
+		description
+		    "A mgmtd show request type.  Now only 'config' string.";
+	    }
+	}
+	output {
+	    leaf stdout {
+		type string;
+	    }
+	}
+    }
+
     augment "/ngrt:route-config/ngrt:dynamic" {
+
+	leaf unmanaged {
+	    type empty;
+	    description
+		"Indicates that dynamic routing configuration will be " +
+		"manually maintained by the user. Mutually exclusive " +
+		"with any other managed dynamic route configuration.";
+	    ngcliext:node-fmt "route dynamic $%$n";
+	}
+
+	container snmp {
+	    description
+		"SNMP configuration options for all FRR protocols.";
+
+	    leaf enable {
+		type boolean;
+		default false;
+		description
+		    "If true, SNMP is enabled for all FRR dynamic protocols.";
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "|route dynamic snmp $%$n";
+	    }
+	}
 
 	container access-lists {
 	    description
@@ -229,7 +359,7 @@ module netgate-frr {
 		}
 
 		leaf remark {
-		    type string;
+		    type ngcom:description-63;
 		    description
 			"A user description of the Access List.";
 		    ngcliext:node-fmt "^$% @@$n";
@@ -247,7 +377,9 @@ module netgate-frr {
 			ngcliext:node-fmt "^sequence @{sequence} @{action} @{ip-prefix}$n";
 
 			leaf sequence {
-			    type uint32;
+			    type uint32 {
+				range "1..4294967295";
+			    }
 			    description
 				"Rules are executed in increasing sequence
 				 number.";
@@ -292,10 +424,11 @@ module netgate-frr {
 		}
 
 		leaf description {
-		    type string;
+		    type ngcom:description-63;
 		    description
 			"A user description of the prefix list.";
 		    ngcliext:node-fmt "^description @@$n";
+		    cl:ignore-compare;
 		}
 
 		container rules {
@@ -310,20 +443,26 @@ module netgate-frr {
 			ngcliext:node-fmt "^sequence @{sequence} @{action} @{prefix}";
 			ngcliext:post-node-fmt "$n";
 
+			unique "prefix le-len ge-len";
+
 			leaf sequence {
-			    type uint32;
+			    type uint32 {
+				range "1..4294967295";
+			    }
 			    description
 				"Rules are executed in increasing sequence
 				 number.";
 			}
 
 			leaf action {
+			    mandatory true;
 			    type frr:prefix-list-action;
 			    description
 				"One of the actions 'deny', 'permit'.";
 			}
 
 			leaf prefix {
+			    mandatory true;
 			    type inet:ip-prefix;
 			    description
 				"The IPv4 or IPv6 address and prefix.";
@@ -331,6 +470,7 @@ module netgate-frr {
 
 			leaf le-len {
 			    type uint8;
+			    default 0;
 			    description
 				"An upper bound on the prefix length.";
 			    ngcliext:node-fmt " le @@";
@@ -338,6 +478,7 @@ module netgate-frr {
 
 			leaf ge-len {
 			    type uint8;
+			    default 0;
 			    description
 				"A lower bound on the prefix length.";
 			    ngcliext:node-fmt " ge @@";
@@ -371,10 +512,11 @@ module netgate-frr {
 		}
 
 		leaf description {
-		    type string;
+		    type ngcom:description-63;
 		    description
 			"A user description of the Route Map.";
 		    ngcliext:node-fmt "^$% @@$n";
+		    cl:ignore-compare;
 		}
 
 		container rules {
@@ -407,10 +549,11 @@ module netgate-frr {
 			}
 
 			leaf description {
-			    type string;
+			    type ngcom:description-63;
 			    description
 				"A user description of the Route Map.";
 			    ngcliext:node-fmt "^$% @@$n";
+			    cl:ignore-compare;
 			}
 
 			container match {
@@ -421,52 +564,6 @@ module netgate-frr {
 
 			    ngcliext:parent-fmt "^$%";
 
-			    leaf as-path-name {
-				type string;
-				description
-				    "The name of an as-path entry.";
-				ngcliext:node-fmt "$< as-path @@$n";
-			    }
-
-			    container community {
-				description
-				    "Match community list.";
-
-				ngcliext:parent-fmt "$< $%";
-
-				leaf comm-list-name {
-				    type string;
-				    description
-					"The name of a community list.";
-				    ngcliext:node-fmt "$< @@%{exact-match}$n";
-				}
-
-				leaf exact-match {
-				    type boolean;
-				    description
-					"If matching a community list,
-					 it may be specified as an
-					 exact match.";
-				    ngcliext:sibling-op "bool";
-				    ngcliext:sibling-fmt "| $%";
-				}
-			    }
-
-			    container extcommunity {
-				description
-				    "Match extended community list.";
-
-				ngcliext:parent-fmt "$< $%";
-
-				leaf extcomm-list-name {
-				    type string;
-				    description
-					"The name of an extended
-					 community list.";
-				    ngcliext:node-fmt "$< @@$n";
-				}
-			    }
-
 			    leaf if-name {
 				type string;
 				description
@@ -476,7 +573,12 @@ module netgate-frr {
 			    }
 
 			    leaf ip-address-access-list {
-				type string;
+				type leafref {
+				    path "/ngrt:route-config"
+					+ "/ngrt:dynamic"
+					+ "/ngfrr:access-lists/ngfrr:list"
+					+ "/ngfrr:name";
+				}
 				description
 				    "Match based on the name of an
 				     Access List.";
@@ -487,8 +589,8 @@ module netgate-frr {
 				type leafref {
 				    path "/ngrt:route-config"
 					+ "/ngrt:dynamic"
-					+ "/prefix-lists/list"
-					+ "/name";
+					+ "/ngfrr:prefix-lists/ngfrr:list"
+					+ "/ngfrr:name";
 				}
 				description
 				    "Match based on the name of a
@@ -497,7 +599,12 @@ module netgate-frr {
 			    }
 
 			    leaf ip-next-hop-access-list {
-				type string;
+				type leafref {
+				    path "/ngrt:route-config"
+					+ "/ngrt:dynamic"
+					+ "/ngfrr:access-lists/ngfrr:list"
+					+ "/ngfrr:name";
+				}
 				description
 				    "Match based on the name of an
 				     Access List.";
@@ -514,8 +621,8 @@ module netgate-frr {
 			    leaf ip-next-hop-prefix-list {
 				type leafref {
 				    path "/ngrt:route-config/ngrt:dynamic"
-					+ "/prefix-lists/list"
-					+ "/name";
+					+ "/ngfrr:prefix-lists/ngfrr:list"
+					+ "/ngfrr:name";
 				}
 				description
 				    "Match the prefixes specified by
@@ -524,7 +631,12 @@ module netgate-frr {
 			    }
 
 			    leaf ipv6-address-access-list {
-				type string;
+				type leafref {
+				    path "/ngrt:route-config"
+					+ "/ngrt:dynamic"
+					+ "/ngfrr:access-lists/ngfrr:list"
+					+ "/ngfrr:name";
+				}
 				description
 				    "Match according to the name of an
 				     Access List.";
@@ -532,26 +644,17 @@ module netgate-frr {
 			    }
 
 			    leaf ipv6-address-prefix-list {
-				type string;
+				type leafref {
+				    path "/ngrt:route-config"
+					+ "/ngrt:dynamic"
+					+ "/ngfrr:prefix-lists"
+					+ "/ngfrr:list"
+					+ "/ngfrr:name";
+				}
 				description
 				    "Match according to the name of a
 				     Prefix List.";
 				ngcliext:node-fmt "$< ipv6 address prefix-list @@$n";
-			    }
-
-			    container large-community {
-				description
-				    "Match large community list.";
-
-				ngcliext:parent-fmt "$< $%";
-
-				leaf large-comm-list-name {
-				    type string;
-				    description
-					"The name of a large
-					 community list.";
-				    ngcliext:node-fmt "$< @@$n";
-				}
 			    }
 
 			    leaf local-preference {
@@ -580,18 +683,6 @@ module netgate-frr {
 				description
 				    "One of 'egp', 'igp',  or 'incomplete'.";
 				ngcliext:node-fmt "$< origin @@$n";
-			    }
-
-			    leaf peer-ip-address {
-				type leafref {
-				    path "/ngrt:route-config/ngrt:dynamic"
-					+ "/ngbgp:bgp/ngbgp:routers"
-					+ "/ngbgp:router/ngbgp:neighbors"
-					+ "/ngbgp:neighbor/ngbgp:peer";
-				}
-				description
-				    "The peer IP address is matched.";
-				ngcliext:node-fmt "$< peer @@$n";
 			    }
 
 			    leaf probability {
@@ -630,7 +721,7 @@ module netgate-frr {
 				description
 				    "Attributes about an aggregator.";
 
-				ngcliext:node-fmt "$< $% as @{asn} ip address @{ip-address}%$n";
+				ngcliext:node-fmt "$< $% as @{asn} ip address @{ip-address}$n";
 
 				leaf asn {
 				    type uint32;
@@ -642,129 +733,6 @@ module netgate-frr {
 				    type inet:ipv4-address-no-zone;
 				    description
 					"Aggregator IPv4 address.";
-				}
-			    }
-
-			    container as-path {
-				description
-				    "Group as-path related attributes.";
-
-				ngcliext:parent-fmt "$< $%";
-
-				leaf exclude {
-				    type string;
-				    description
-					"Exclude this set of AS numbers.";
-				    ngcliext:node-fmt "$< $% @@$n";
-				}
-
-				leaf prepend {
-				    type string;
-				    description
-					"Prepend this set of AS numbers.";
-				    ngcliext:node-fmt "$< $% @@$n";
-				}
-
-				leaf last-as {
-				    type uint32;
-				    description
-					"Prepend the leftmost ASN to the
-					 AS_PATH.";
-				    ngcliext:node-fmt "$< $% @@$n";
-				}
-			    }
-
-			    leaf atomic-aggregate {
-				type boolean;
-				description
-				    "BGP atomic-aggregate attribute.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|$< $%$n";
-			    }
-
-			    container community {
-				description
-				    "Configuration to set community.";
-
-				ngcliext:parent-fmt "$< $%";
-
-				leaf none {
-				    type boolean;
-				    description
-					"Remove the community values from
-					 the update.";
-				    ngcliext:node-op "bool";
-				    ngcliext:node-fmt "|$< $%$n";
-				}
-
-				leaf value {
-				    type string;
-				    description
-					"The existing BGP community values are
-					 replaced with this community value.";
-				    ngcliext:node-fmt "$< $q@@$q%{additive}$n";
-				}
-
-				leaf additive {
-				    type boolean;
-				    description
-					"Rather than replacing the existing
-					 community values, this community
-					 value is appended to the existing
-					 set.";
-				    ngcliext:sibling-op "bool";
-				    ngcliext:sibling-fmt "| $%";
-				}
-			    }
-
-			    container community-list {
-				description
-				    "Configuration for community-lists.";
-
-				ngcliext:parent-fmt "$< comm-list";
-
-				leaf delete {
-				    type leafref {
-					path "/ngrt:route-config/ngrt:dynamic"
-					    + "/ngbgp:bgp/ngbgp:community-lists"
-					    + "/ngbgp:community/ngbgp:name";
-				    }
-				    description
-					"The community values from the given
-					 Community List are removed from the
-					 BGP update.";
-				    ngcliext:node-fmt "$< @@ $%$n";
-				}
-			    }
-
-			    container extcommunity-list {
-				description
-				    "Configuration for extcommunity-lists.";
-
-				ngcliext:parent-fmt "$< comm-list";
-
-				leaf rt {
-				    type leafref {
-					path "/ngrt:route-config/ngrt:dynamic"
-					    + "/ngbgp:bgp/ngbgp:community-lists"
-					    + "/ngbgp:community/ngbgp:name";
-				    }
-				    description
-					"The Router Target is set to this
-					 extended community value.";
-				    ngcliext:node-fmt "$< $% @@$n";
-				}
-
-				leaf soo {
-				    type leafref {
-					path "/ngrt:route-config/ngrt:dynamic"
-					    + "/ngbgp:bgp/ngbgp:community-lists"
-					    + "/ngbgp:community/ngbgp:name";
-				    }
-				    description
-					"The Site of Origin is set to this
-					 extended community value.";
-				    ngcliext:node-fmt "$< $% @@$n";
 				}
 			    }
 
@@ -793,15 +761,6 @@ module netgate-frr {
 					    "The next-hop is set to this
 					     IPv4 address.";
 					ngcliext:node-fmt "$< @@$n";
-				    }
-
-				    leaf use-peer-address {
-					type boolean;
-					description
-					    "If true, the BGP peer address
-					     is use as the next hop.";
-					ngcliext:node-op "bool";
-					ngcliext:node-fmt "|$< peer-address$n";
 				    }
 
 				    leaf unchanged {
@@ -884,15 +843,6 @@ module netgate-frr {
 					ngcliext:node-fmt "$< local @@$n";
 				    }
 
-				    leaf use-peer-address {
-					type boolean;
-					description
-					    "If true, the BGP peer address
-					     is use as the next hop.";
-					ngcliext:node-op "bool";
-					ngcliext:node-fmt "|$< peer-address$n";
-				    }
-
 				    leaf prefer-global {
 					type boolean;
 					description
@@ -936,59 +886,6 @@ module netgate-frr {
 				}
 			    }
 
-			    container large-community {
-				description
-				    "Information about large communities.";
-
-				ngcliext:parent-fmt "$< $%";
-
-				leaf none {
-				    type boolean;
-				    description
-					"Large community list.";
-				    ngcliext:node-op "bool";
-				    ngcliext:node-fmt "|$< $%$n";
-				}
-
-				leaf value {
-				    type string;
-				    description
-					"List of large communities.";
-				    ngcliext:node-fmt "$< $q@@$q%{additive}$n";
-				}
-
-				leaf additive {
-				    type boolean;
-				    description
-					"Rather than replacing the existing
-					 community values, this community
-					 value is appended to the existing
-					 set.";
-				    ngcliext:sibling-op "bool";
-				    ngcliext:sibling-fmt "| $%";
-				}
-			    }
-
-			    container large-comm-list {
-				description
-				    "Configuration for large-comm-lists.";
-
-				ngcliext:parent-fmt "$< $%";
-
-				leaf delete {
-				    type leafref {
-					path "/ngrt:route-config/ngrt:dynamic"
-					    + "/ngbgp:bgp/ngbgp:community-lists"
-					    + "/ngbgp:community/ngbgp:name";
-				    }
-				    description
-					"The community values from the given
-					 Large Communities List are
-					 removed from the BGP update.";
-				    ngcliext:node-fmt "$< @@ $%$n";
-				}
-			    }
-
 			    leaf local-preference {
 				type uint32;
 				description
@@ -1010,6 +907,21 @@ module netgate-frr {
 				    description
 					"Set the metric attribute to
 					 this value.";
+				    ngcliext:node-fmt "$< @@$n";
+				}
+			    }
+
+			    container metric-type {
+				description
+				    "Attributes for setting the metric-type.";
+
+				ngcliext:parent-fmt "$< $%";
+
+				leaf type {
+				    type ospf6-metric-type;
+				    description
+					"Set the metric-type attribute to
+					 type-1 or type-2.";
 				    ngcliext:node-fmt "$< @@$n";
 				}
 			    }
@@ -1068,8 +980,10 @@ module netgate-frr {
 
 			    leaf rt-map-name {
 				type leafref {
-				    path "/ngrt:route-config/ngrt:dynamic"
-					+ "/route-maps/map/name";
+				    path "/ngrt:route-config"
+					+ "/ngrt:dynamic"
+					+ "/ngfrr:route-maps"
+					+ "/ngfrr:map/ngfrr:name";
 				}
 				description
 				    "Call the named Route Map entry.";
@@ -1116,6 +1030,52 @@ module netgate-frr {
 		description
 		    "These are options that apply to the Zebra daemon.";
 
+		container ipv4 {
+		    description
+			"Zebra global IPv4 options.";
+
+		    container nht {
+			description
+			    "Zebra Nexthop Tracking options.";
+
+			ngcliext:parent-fmt "$^ $%";
+
+			leaf resolve-via-default {
+			    type boolean;
+			    default true;
+			    description
+				"Allow ipv4 nexthop tracking
+				 to resolve via the default route.";
+
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "^no $< $%$n|";
+			}
+		    }
+		}
+
+		container ipv6 {
+		    description
+			"Zebra global IPv6 options.";
+
+		    container nht {
+			description
+			    "Zebra Nexthop Tracking options.";
+
+			ngcliext:parent-fmt "$^ $%";
+
+			leaf resolve-via-default {
+			    type boolean;
+			    default true;
+			    description
+				"Allow ipv6 nexthop tracking
+				 to resolve via the default route.";
+
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "^no $< $%$n|";
+			}
+		    }
+		}
+
 		container debug {
 		    description
 			"Zebra debug options.";
@@ -1126,15 +1086,6 @@ module netgate-frr {
 			type boolean;
 			description
 			    "If true, debug Zebra events.";
-			ngcliext:node-op "bool";
-			ngcliext:node-fmt "|$< $%$n";
-		    }
-
-		    leaf fpm {
-			type boolean;
-			description
-			    "If true, debug Zebra Forwarding Plane Manager
-			     events.";
 			ngcliext:node-op "bool";
 			ngcliext:node-fmt "|$< $%$n";
 		    }
@@ -1152,7 +1103,7 @@ module netgate-frr {
 			    "If present, enable debugging between zebra
 			     and the kernel.";
 
-			ngcliext:parent-fmt "$< $%";
+			ngcliext:node-fmt "$< $%";
 			ngcliext:post-node-fmt "$n";
 
 			container msgdump {

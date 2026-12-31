@@ -5,6 +5,10 @@ module netgate-package {
     namespace "urn:netgate:xml:yang:netgate-package";
     prefix "ngpkg";
 
+    import netgate-cli-extensions {
+	prefix "ngcliext";
+    }
+
     organization "Netgate";
 
     contact "Web: <http://www.netgate.com>";
@@ -12,8 +16,13 @@ module netgate-package {
     description
 	"This YANG module provides a data model for network interfaces.
 
-	 Copyright 2018-2020 Rubicon Communications, LLC.
+	 Copyright 2018-2020,2023,2025 Rubicon Communications, LLC.
 	";
+
+    revision 2025-10-01 {
+	description
+	    "TNSR Release 25.10.";
+    }
 
     revision 2020-06-15 {
 	description
@@ -28,6 +37,27 @@ module netgate-package {
     revision 2019-02-15 {
 	description
 	    "TNSR Release 19.02.";
+    }
+
+    revision 2025-06-02 {
+	description
+	    "TNSR Release 25.06.";
+    }
+
+    container package-config {
+	description
+	    "Package configuration.";
+
+	ngcliext:parent-fmt "package";
+
+	leaf auto-update-lists {
+	    type boolean;
+	    default false;
+	    description
+		"Automatically update package lists.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|$< $%$n";
+	}
     }
 
     // get information about packages
@@ -96,8 +126,19 @@ module netgate-package {
         }
     }
 
-    // clean dnf cache
+    // clean package cache
     rpc package-cache-cleanup {
+	output {
+	    leaf result {
+	        type string;
+		description
+		    "results of cache cleanup";
+	    }
+        }
+    }
+
+    // update package cache
+    rpc package-update {
 	output {
 	    leaf result {
 	        type string;
@@ -171,14 +212,6 @@ module netgate-package {
     }
 
     rpc package-upgrade {
-        input {
-	    leaf glob {
-	        type string;
-		description
-		    "a glob to specify which packages, if
-                     not specified then default is '*' (all)";
-            }
-	}
 	output {
 	    leaf result {
 	        type string;
@@ -186,5 +219,12 @@ module netgate-package {
 		    "results of package operation";
 	    }
         }
+    }
+
+    notification netgate-upgrade-event {
+	description "Package upgrade notification event.";
+	leaf message {
+		type string;
+	}
     }
 }

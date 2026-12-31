@@ -5,6 +5,10 @@ module netgate-bgp {
     namespace "urn:netgate:xml:yang:netgate-bgp";
     prefix "ngbgp";
 
+    import clixon-lib {
+	prefix "cl";
+    }
+
     import ietf-inet-types {
 	prefix "inet";
     }
@@ -15,6 +19,10 @@ module netgate-bgp {
 
     import netgate-frr-types {
 	prefix "frr";
+    }
+
+    import netgate-frr {
+	prefix "ngfrr";
     }
 
     import netgate-cli-extensions {
@@ -37,8 +45,68 @@ module netgate-bgp {
 	"This YANG module provides a Netgate-defined data-model
 	 for BGP data.
 
-	 Copyright 2019-2020 Rubicon Communications, LLC.
+	 Copyright 2019-2026 Rubicon Communications, LLC.
 	 ";
+
+    revision 2026-10-02 {
+	description
+	    "TNSR Release 26.10.";
+    }
+
+    revision 2025-06-01 {
+	description
+	    "TNSR Release 25.06.";
+    }
+
+    revision 2025-02-01 {
+	description
+	    "TNSR Release 25.02.";
+    }
+
+    revision 2024-10-02 {
+	description
+	    "TNSR Release 24.10.";
+    }
+
+    revision 2024-06-01 {
+	description
+	    "TNSR Release 24.06.";
+    }
+
+    revision 2024-02-01 {
+	description
+	    "TNSR Release 24.02.";
+    }
+
+    revision 2023-11-02 {
+	description
+	    "TNSR Release 23.11.";
+    }
+
+    revision 2023-11-01 {
+	description
+	    "TNSR Release 23.11.";
+    }
+
+    revision 2023-06-01 {
+	description
+	    "TNSR Release 23.06.";
+    }
+
+    revision 2023-02-15 {
+	description
+	    "TNSR Release 23.02.";
+    }
+
+    revision 2022-10-15 {
+	description
+	    "TNSR Release 22.10.";
+    }
+
+    revision 2022-02-15 {
+	description
+	    "TNSR Release 22.02.";
+    }
 
     revision 2021-06-15 {
 	description
@@ -110,9 +178,9 @@ module netgate-bgp {
 		description
 		"OSPF";
 	    }
-	    enum table {
+	    enum isis {
 		description
-		"Table";
+		"IS-IS";
 	    }
 	}
     }
@@ -194,35 +262,48 @@ module netgate-bgp {
 	type enumeration {
 	    enum advertised-routes {
 		description
-		    "advertised-routes";
+		    "Routes advertised to BGP neighbor";
 	    }
 	    enum dampened-routes {
 		description
-		    "dampened-routes";
-	    }
-	    enum flap-statistics {
-		description
-		    "flap-statistics";
-	    }
-	    enum prefix-counts {
-		description
-		    "prefix-counts";
-	    }
-	    enum received {
-		description
-		    "received'";
-	    }
-	    enum received-routes {
-		description
-		    "received-routes";
-	    }
-	    enum routes {
-		description
-		    "routes";
+		    "Dampened routes received from BGP neighbor";
 	    }
 	    enum detail {
 		description
-		    "detail";
+		    "Detail";
+	    }
+	    enum flap-statistics {
+		description
+		    "Flap statistics of the routes learned from BGP neighbor";
+	    }
+	    enum graceful-restart {
+		description
+		    "graceful-restart";
+	    }
+	    enum prefix-counts {
+		description
+		    "Detailed prefix count information";
+	    }
+	    enum received {
+		description
+		    "Information received from BGP neighbor";
+	    }
+	    enum received-routes {
+		description
+		    "Received routes from BGP neighbor";
+	    }
+	    enum routes {
+		description
+		    "Routes learned from BGP neighbor";
+	    }
+	}
+    }
+
+    typedef bgp-show-parameter2 {
+	type enumeration {
+	    enum prefix-filter {
+		description
+		    "Prefix-list filter";
 	    }
 	}
     }
@@ -236,6 +317,48 @@ module netgate-bgp {
 	    enum ipv6 {
 		description
 		    "IPv6 address";
+	    }
+	}
+    }
+
+    typedef bgp-graceful-restart-mode {
+	type enumeration {
+	    enum enable {
+		description
+		"graceful-restart enabled";
+	    }
+	    enum helper {
+		description
+		"graceful-restart helper mode";
+	    }
+	    enum disable {
+		description
+		"graceful-restart disabled";
+	    }
+	}
+    }
+
+    typedef bgp-role {
+	type enumeration {
+	    enum provider {
+		description
+		    "Provider";
+	    }
+	    enum rs-server {
+		description
+		    "Route Server";
+	    }
+	    enum rs-client {
+		description
+		    "Route Server Client";
+	    }
+	    enum customer {
+		description
+		    "Customer";
+	    }
+	    enum peer {
+		description
+		    "Peer";
 	    }
 	}
     }
@@ -340,7 +463,12 @@ module netgate-bgp {
 	}
 
 	leaf access-list-name {
-	    type string;
+	    type leafref {
+		path "/ngrt:route-config"
+		    + "/ngrt:dynamic"
+		    + "/ngfrr:access-lists/ngfrr:list"
+		    + "/ngfrr:name";
+	    }
 	    description
 		"An optional Access List name.";
 	    ngcliext:child-fmt " access-list @@";
@@ -367,7 +495,12 @@ module netgate-bgp {
 	}
 
 	leaf access-list-name {
-	    type string;
+	    type leafref {
+		path "/ngrt:route-config"
+		    + "/ngrt:dynamic"
+		    + "/ngfrr:access-lists/ngfrr:list"
+		    + "/ngfrr:name";
+	    }
 	    description
 		"An optional Access List name.";
 	    ngcliext:child-fmt " access-list @@";
@@ -569,7 +702,13 @@ module netgate-bgp {
 		ngcliext:node-fmt "^$%${route-map}$n";
 
 		leaf route-map {
-		    type string;
+		    type leafref {
+			path "/ngrt:route-config"
+			    + "/ngrt:dynamic"
+			    + "/ngfrr:route-maps"
+			    + "/ngfrr:map"
+			    + "/ngfrr:name";
+		    }
 		    description
 			"A route map to specify criteria to originate
 			 default.";
@@ -582,7 +721,7 @@ module netgate-bgp {
 		description
 		    "The name of an 'in' distribution access list used
 		     to filter incoming updates.";
-		ngcliext:node-fmt "^distribute-list @@ in$n";
+		ngcliext:node-fmt "^distribute-list in @@$n";
 	    }
 
 	    leaf distribute-list-out {
@@ -590,26 +729,44 @@ module netgate-bgp {
 		description
 		    "The name of an 'out' distribution access list
 		     used to filter outgoing updates.";
-		ngcliext:node-fmt "^distribute-list @@ out$n";
+		ngcliext:node-fmt "^distribute-list out @@$n";
 	    }
 
 	    leaf filter-list-in {
-		type string;
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngbgp:bgp"
+			+ "/ngbgp:as-path-table"
+			+ "/ngbgp:as-path"
+			+ "/ngbgp:name";
+		}
 		description
 		    "The name of an 'in' AS-path access-list name used
 		     to filter incoming routes.";
-		ngcliext:node-fmt "^filter-list @@ in$n";
+		ngcliext:node-fmt "^filter-list in @@$n";
 	    }
 
 	    leaf filter-list-out {
-		type string;
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngbgp:bgp"
+			+ "/ngbgp:as-path-table"
+			+ "/ngbgp:as-path"
+			+ "/ngbgp:name";
+		}
 		description
 		    "The name of an 'in' AS-path access-list name used
 		     to filter outgoing routes.";
-		ngcliext:node-fmt "^filter-list @@ out$n";
+		ngcliext:node-fmt "^filter-list out @@$n";
 	    }
 
 	    container maximum-prefix {
+		presence
+		    "Indicates that a limited number of prefixes can be
+		     accepted from this peer.";
+
 		description
 		    "The maximum number of prefixes to accept from
 		     this peer, options to control a warning
@@ -620,6 +777,7 @@ module netgate-bgp {
 
 		leaf limit {
 		    type uint32;
+		    mandatory true;
 		    description
 			"Maximum number of prefixes to accept from
 			 this peer.";
@@ -634,21 +792,26 @@ module netgate-bgp {
 		    ngcliext:node-fmt "$< threshold @@$n";
 		}
 
-		leaf warning-only {
-		    type boolean;
+		choice action-control {
 		    description
-			"Only issue warning messages when the limit is
-			 exceeded.";
-		    ngcliext:node-op "bool";
-		    ngcliext:node-fmt "|$< $%$n";
-		}
+			"An action to take after the limit is exceeded.";
 
-		leaf restart-interval {
-		    type uint16;
-		    description
-			"After limit is exceeded, restart BGP
-			 connection.  Restart interval in minutes.";
-		    ngcliext:node-fmt "$< restart @@$n";
+		    leaf warning-only {
+			type boolean;
+			description
+			    "Only issue warning messages when the limit is
+			     exceeded.";
+			ngcliext:node-op "bool";
+			ngcliext:node-fmt "|$< $%$n";
+		    }
+
+		    leaf restart-interval {
+			type uint16;
+			description
+			    "After limit is exceeded, restart BGP
+			     connection.  Restart interval in minutes.";
+			ngcliext:node-fmt "$< restart @@$n";
+		    }
 		}
 	    }
 
@@ -671,19 +834,29 @@ module netgate-bgp {
 	    }
 
 	    leaf prefix-list-in {
-		type string;
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngfrr:prefix-lists/ngfrr:list"
+			+ "/ngfrr:name";
+		}
 		description
 		    "If present, this is the name of the 'in' prefix
 		     list used to filter incoming updates.";
-		ngcliext:node-fmt "^prefix-list @@ in$n";
+		ngcliext:node-fmt "^prefix-list in @@$n";
 	    }
 
 	    leaf prefix-list-out {
-		type string;
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngfrr:prefix-lists/ngfrr:list"
+			+ "/ngfrr:name";
+		}
 		description
 		    "If present, this is the name of the 'out' prefix
 		     list used to filter outgoing updates.";
-		ngcliext:node-fmt "^prefix-list @@ out$n";
+		ngcliext:node-fmt "^prefix-list out @@$n";
 	    }
 
 	    container remove-private-as {
@@ -715,19 +888,31 @@ module netgate-bgp {
 	    }
 
 	    leaf route-map-in {
-		type string;
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngfrr:route-maps"
+			+ "/ngfrr:map"
+			+ "/ngfrr:name";
+		}
 		description
 		    "The name of a route-map to apply to incoming
 		     routes.";
-		ngcliext:node-fmt "^route-map @@ in$n";
+		ngcliext:node-fmt "^route-map in @@$n";
 	    }
 
 	    leaf route-map-out {
-		type string;
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngfrr:route-maps"
+			+ "/ngfrr:map"
+			+ "/ngfrr:name";
+		}
 		description
 		    "The name of a route-map to apply to outbound
 		     routes.";
-		ngcliext:node-fmt "^route-map @@ out$n";
+		ngcliext:node-fmt "^route-map out @@$n";
 	    }
 
 	    leaf route-reflector-client {
@@ -794,7 +979,13 @@ module netgate-bgp {
 	    }
 
 	    leaf unsuppress-route-map {
-		type string;
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngfrr:route-maps"
+			+ "/ngfrr:map"
+			+ "/ngfrr:name";
+		}
 		description
 		    "The name of a route map to use to selectively
 		     unspress otherwise suppressed routes.";
@@ -807,6 +998,340 @@ module netgate-bgp {
 		    "Set default weight for routes from this
 		     neighbor.";
 		ngcliext:node-fmt "^$% @@$n";
+	    }
+	}
+    }
+
+    grouping bgp-router-neighbor-attributes {
+	description
+	    "Common attributes shared by router-level neighbors
+	     and peer-groups.";
+
+	leaf advertisement-interval {
+	    type uint16;
+	    description
+		"The minimum time in seconds
+		 between sending BGP routing
+		 updates to this peer.";
+	    ngcliext:node-fmt "^$% @@$n";
+	}
+
+	container bfd {
+	    description
+		"Bidirectional Forwarding Detection (BFD)";
+	    ngcliext:parent-fmt "^$%";
+	    ngcliext:node-op "test-set:@{enabled}";
+	    ngcliext:node-fmt "|${enabled}${hold-time}";
+
+	    leaf enabled {
+		type boolean;
+		description
+		    "Bidirectional Forwarding Detection (BFD)
+		     is enabled for this peer.";
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "|$< $% @@%{hold-time}$n";
+	    }
+
+	    leaf hold-time {
+		type uint32 {
+		    range "1..4294967295";
+		}
+		units seconds;
+		default 1;
+		ngcliext:sibling-fmt "$n$< $% @@";
+	    }
+	}
+
+	container capability-advertise {
+	    description
+		"This is the set of capabilities that
+		 are advertised to this neighbor.";
+
+	    ngcliext:parent-fmt "^capability";
+
+	    leaf dynamic {
+		type boolean;
+		description
+		    "If true, advertise dynamic capability
+		     to this neighbor.";
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "|$< $%$n";
+	    }
+
+	    leaf extended-nexthop {
+		type boolean;
+		description
+		    "If true, advertise extended
+		     next-hop capability to this
+		     neighbor.";
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "|$< $%$n";
+	    }
+	}
+
+	leaf capability-negotiate {
+	    type boolean;
+	    default true;
+	    description
+		"Should neighbor capabilities be
+		negotiated?.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "^dont-capability-negotiate$n|";
+	}
+
+	leaf description {
+	    type ngcom:description-63;
+	    description
+		"A user description of the neighbor.";
+	    ngcliext:node-fmt "^$% @@$n";
+	}
+
+	leaf disable-connected-check {
+	    type boolean;
+	    description
+		"If true, disable one-hop away EBGP
+		 peer using loopback address.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|^$%$n";
+	}
+
+	choice hops-control {
+	    description
+		"Options to control allowed hops between
+		 this router and the neighbor.";
+
+	    container ebgp-multihop {
+		presence
+		    "Allow eBGP neighbors not on directly
+		     connected netowrks.";
+		description
+		    "Control multi-hop neighbors.";
+
+		ngcliext:node-fmt "^$%${max-hop-count}$n";
+
+		leaf max-hop-count {
+		    type uint8;
+		    description
+			"Allow neighbors to be
+			 multi-hop distant.  Mutually
+			 exclusive with 'ttl
+			 security'.";
+		    ngcliext:child-fmt " hop-maximum @@";
+		}
+	    }
+
+	    leaf ttl-security-hops {
+		type uint8 {
+		    range "1..254";
+		}
+		description
+		    "Limit neighbors to being exactly
+		     <n-hops> distant.  Mutually exclusive
+		     with the 'ebgp-multihop' option.";
+		ngcliext:node-fmt "^ttl-security hops @@$n";
+	    }
+	}
+
+	leaf enforce-first-as {
+	    type boolean;
+	    description
+		"Enforce the first AS for eBGP routes.";
+	    default true;
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "^no $%$n|";
+	}
+
+	/* bgp neighbor peer local-as-number, -prepend, and -replace-as should be containerized */
+	leaf local-as-number {
+	    type uint32 {
+		range "1..4294967295";
+	    }
+	    must ". != ../../../asn" {
+		error-message
+		    "The local-as must not match the"
+		    + " router AS number.";
+		description
+		    "The local-as must not match the
+		     router AS number.";
+	    }
+	    description
+		"If present, this value is an alternate
+		 AS-number for this BGP instance.
+		 Valid for only eBGP peers.
+		 Must not match the router AS number.";
+	    ngcliext:node-fmt "^local-as @@%{local-as-no-prepend}$n";
+	}
+
+	leaf local-as-no-prepend {
+	    type boolean;
+	    description
+		"If true, don't prepend the local-as
+		 to the received AS_PATH.
+		 Valid for only eBGP peers.";
+	    ngcliext:sibling-op "bool";
+	    ngcliext:sibling-fmt "| no-prepend%{local-as-replace-as}";
+	}
+
+	leaf local-as-replace-as {
+	    type boolean;
+	    description
+		"If true, then only the supplied local-as
+		 is prepended to the AS_PATH when
+		 transmitting local-route updates.
+		 Valid for only eBGP peers.";
+	    ngcliext:sibling-op "bool";
+	    ngcliext:sibling-fmt "| replace-as";
+	}
+
+	container roles {
+	    description
+		"BGP Role for defining peering relationships.";
+	    ngcliext:post-child-fmt "$n";
+
+	    leaf local-role {
+		type bgp-role;
+		must "../../remote-asn != ../../../../asn" {
+		    error-message "BGP role may only be set for external ASNs";
+		}
+		description
+		    "The local BGP Role for this neighbor.";
+		ngcliext:node-fmt "^local-role @@";
+	    }
+
+	    leaf strict-mode {
+		type empty;
+		must "../local-role != ''" {
+		    error-message
+			"strict-mode requires local-role to be set.";
+		}
+		description
+		    "If present, BGP peering is in strict mode.";
+		ngcliext:node-fmt " strict-mode";
+	    }
+	}
+
+	leaf override-capability {
+	    type boolean;
+	    description
+		"A neighbor attribute.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|^$%$n";
+	}
+
+	leaf passive {
+	    type boolean;
+	    description
+		"If true, don't send open messages to
+		 this neighbor.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|^$%$n";
+	}
+
+	leaf password {
+	    type string {
+		length "1..63";
+	    }
+	    description
+		"The neighbor password.";
+	    ngcliext:node-fmt "^$% @@$n";
+	}
+
+	leaf port {
+	    type uint16;
+	    description
+		"IP Port.";
+	    ngcliext:node-fmt "^$% @@$n";
+	}
+
+	leaf remote-asn {
+	    type uint32 {
+		range "1..4294967295";
+	    }
+	    description
+		"The AS-number of the neighbor.";
+	    ngcliext:node-fmt "^remote-as @@$n";
+	}
+
+	leaf enable {
+	    type boolean;
+	    description
+		"If true, the neighbor interface
+		is enabled.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|^$%$n";
+	}
+
+	leaf solo {
+	    type boolean;
+	    description
+		"If true, the neighbor is part of its
+		 own update group.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|^$%$n";
+	}
+
+	leaf strict-capability-match {
+	    type boolean;
+	    description
+		"Capabilites should be matched strictly.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|^$%$n";
+	}
+
+	container timers {
+	    description
+		"Various FSM timers per neighbor.";
+
+	    ngcliext:parent-fmt "^$%";
+
+	    leaf connect {
+		type uint16;
+		description
+		    "BGP Connection timer.";
+		ngcliext:node-fmt "$< connect @@$n";
+	    }
+
+	    leaf keep-alive {
+		type uint16;
+		description
+		    "Keepalive interval in
+		     seconds. Default is 1/3 of the
+		     hold-time value.";
+		ngcliext:node-fmt "$< $% @@%{hold-time}$n";
+	    }
+
+	    leaf hold-time {
+		type uint16;
+		description
+		    "Hold-time in seconds. Default 90
+		     seconds, maybe.";
+		ngcliext:sibling-fmt " $% @@";
+	    }
+	}
+
+	leaf update-source {
+	    type string;
+	    description
+		"The source from which updates will come.
+		 It is either an interface name or IPv4 or IPv6 address.";
+	    ngcliext:node-fmt "^$% @@$n";
+	}
+
+	container graceful-restart {
+	    presence
+		"Allows to set individual values.";
+	    description
+		"Graceful-restart per peer settings";
+
+	    ngcliext:parent-fmt "$%";
+
+	    leaf mode {
+		description
+		    "Select BGP graceful-restart per peer
+		     mode of operation.";
+
+		type bgp-graceful-restart-mode;
+		ngcliext:node-fmt "^$< @@$n";
 	    }
 	}
     }
@@ -840,7 +1365,13 @@ module netgate-bgp {
 		ngcliext:node-fmt "$<$n|${route-map-name}${backdoor}";
 
 		leaf route-map-name {
-		    type string;
+		    type leafref {
+			path "/ngrt:route-config"
+			    + "/ngrt:dynamic"
+			    + "/ngfrr:route-maps"
+			    + "/ngfrr:map"
+			    + "/ngfrr:name";
+		    }
 		    description
 			"An optional route map name used to modify
 			 attributes.";
@@ -887,12 +1418,57 @@ module netgate-bgp {
 		ngcliext:node-fmt "$<$n|${route-map-name}";
 
 		leaf route-map-name {
-		    type string;
+		    type leafref {
+			path "/ngrt:route-config"
+			    + "/ngrt:dynamic"
+			    + "/ngfrr:route-maps"
+			    + "/ngfrr:map"
+			    + "/ngfrr:name";
+		    }
 		    description
 			"An optional route map name used to modify
 			 attributes.";
 		    ngcliext:node-fmt "$< route-map @@$n";
 		}
+	    }
+	}
+    }
+
+    grouping bgp-imports {
+	description
+	    "This is the list of vrf imports and route-maps
+	     used for inter-vrf route leaking.";
+
+	list vrf-import {
+	    description
+		"Each import is identified by a VRF ID.";
+	    key "vrf-id-import";
+
+	    leaf vrf-id-import {
+		type bgp-vrf-id;
+		description
+		    "Import from a custom or 'default' VRF.";
+
+		ngcliext:node-fmt "^import vrf @@$n";
+	    }
+	}
+
+	list route-map-imports {
+	    description
+		"Apply various route-maps to leaked routes.";
+	    key "route-map-import";
+
+	    leaf route-map-import {
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngfrr:route-maps"
+			+ "/ngfrr:map"
+			+ "/ngfrr:name";
+		}
+		description
+		    "A route map used to modify leaked routes.";
+		ngcliext:node-fmt "^import vrf route-map @@$n";
 	    }
 	}
     }
@@ -921,7 +1497,7 @@ module netgate-bgp {
 		    type bgp-source;
 		    description
 			"The route source.  One of 'kernel',
-			 'connected', 'ospf', 'table'.";
+			 'connected', 'ospf', 'isis'.";
 		}
 
 		container route-data {
@@ -942,60 +1518,17 @@ module netgate-bgp {
 		    }
 
 		    leaf route-map {
-			type string;
+			type leafref {
+			    path "/ngrt:route-config"
+				+ "/ngrt:dynamic"
+				+ "/ngfrr:route-maps"
+				+ "/ngfrr:map"
+				+ "/ngfrr:name";
+			}
 			description
 			    "Route map for
 			     redistributed routes";
 			ngcliext:child-fmt "$< $% @@$n";
-		    }
-		}
-	    }
-	}
-
-	container kernel-tables {
-	    description
-		"Route redistributions to kernel tables.";
-
-	    ngcliext:parent-fmt "$<";
-
-	    list table {
-		key "id";
-		description
-		    "Non-main kernel tables.";
-
-		ngcliext:parent-fmt "$< table @{id}";
-
-		leaf id {
-		    type uint16 {
-			range "1..65535";
-		    }
-		    description
-			"Non-main kernel table id.";
-		}
-
-		container table-data {
-		    presence
-			"If present, this redistribution is present
-			 and configured.";
-
-		    ngcliext:parent-fmt "$<";
-		    ngcliext:node-op "test-set:@{metric}@{route-map}";
-		    ngcliext:node-fmt "$<$n|${metric}${route-map}";
-
-		    leaf metric {
-			type uint32;
-			description
-			    "Metric for redistributed
-			     routes.";
-			 ngcliext:child-fmt "$< $% @@$n";
-		    }
-
-		    leaf route-map {
-			type string;
-			description
-			    "Route map for
-			     redistributed routes";
-			 ngcliext:child-fmt "$< $% @@$n";
 		    }
 		}
 	    }
@@ -1010,7 +1543,7 @@ module netgate-bgp {
 		default "default";
 		description
 		    "Each router is identified using the name of
-		     a host interface, or the word 'default'.";
+		     a VRF, or the word 'default'.";
 	    }
 	    leaf request {
 		type bgp-show-request;
@@ -1034,13 +1567,27 @@ module netgate-bgp {
 		description
 		    "An additional parameter string.  One of the strings
 		     'advertised-routes', 'dampened-routes',
-		     'flap-statistics', 'prefix-counts', 'received',
-		     'received-routes', 'routes', or 'detail'.";
+		     'detail',
+		     'flap-statistics',
+		     'graceful-restart',
+		     'prefix-counts', 'received', 'received-routes',
+		     or 'routes'.";
+	    }
+	    leaf param2 {
+		type bgp-show-parameter2;
+		description
+		    "An additional parameter string.  One of the strings
+		     'prefix-filter'.";
 	    }
 	    leaf family {
 		type bgp-ip-family;
 		description
 		    "IP family";
+	    }
+	    leaf config {
+		type string;
+		description
+		    "BGP configuration";
 	    }
 	}
 	output {
@@ -1057,7 +1604,7 @@ module netgate-bgp {
 		default "default";
 		description
 		    "Each router is identified using the name of
-		     a host interface, or the word 'default'.";
+		     a VRF, or the word 'default'.";
 	    }
 	    leaf peer {
 		type string;
@@ -1098,18 +1645,10 @@ module netgate-bgp {
 
 		    ngcliext:parent-fmt "$< $%";
 
-		    leaf allow-martians {
-			type boolean;
-			description
-			    "If true, allow martian next hops.";
-			ngcliext:node-op "bool";
-			ngcliext:node-fmt "|$< $%$n";
-		    }
-
 		    container as4 {
 			description
 			    "AS4 debug action.";
-			
+
 			ngcliext:parent-fmt "$< $%";
 
 			leaf all {
@@ -1135,6 +1674,27 @@ module netgate-bgp {
 
 			ngcliext:parent-fmt "$< $%";
 
+			container ipv4-prefixes {
+			    ngcliext:parent-fmt "$<";
+
+			    leaf-list ipv4-prefix {
+				type inet:ipv4-prefix;
+				description
+				    "Debug bestpath of this IPv4 prefix.";
+				ngcliext:node-fmt "$< @@$n";
+			    }
+			}
+
+			container ipv6-prefixes {
+			    ngcliext:parent-fmt "$<";
+
+			    leaf-list ipv6-prefix {
+				type inet:ipv6-prefix;
+				description
+				    "Debug bestpath of this IPv6 prefix.";
+				ngcliext:node-fmt "$< @@$n";
+			    }
+			}
 			leaf ipv6-prefix {
 			    type inet:ipv6-prefix;
 			    description
@@ -1168,7 +1728,7 @@ module netgate-bgp {
 		    container neighbor-events {
 			description
 			    "Debug BGP neighbor events.";
-			
+
 			ngcliext:parent-fmt "$< $%";
 
 			leaf all {
@@ -1217,25 +1777,46 @@ module netgate-bgp {
 			    ngcliext:node-fmt "|$<$n";
 			}
 
-			leaf in-peer {
-			    type string;
+		        container in-peers {
 			    description
-				"Debug specific BGP neighbor in-updates.";
-			    ngcliext:node-fmt "$< in @@$n";
+				"Debug BGP neighbor in-peers updates.";
+
+			    ngcliext:parent-fmt "$< in";
+
+			    leaf-list peer {
+				type string;
+				description
+				    "Debug specific BGP neighbor in-updates.";
+				ngcliext:node-fmt "$< @@$n";
+			    }
 			}
 
-			leaf out-peer {
-			    type string;
+		        container out-peers {
 			    description
-				"Debug specific BGP neighbor out-updates.";
-			    ngcliext:node-fmt "$< in @@$n";
+				"Debug BGP neighbor out-peers updaets.";
+
+			    ngcliext:parent-fmt "$< out";
+
+			    leaf-list peer {
+				type string;
+				description
+				    "Debug specific BGP neighbor out-updates.";
+				ngcliext:node-fmt "$< @@$n";
+			    }
 			}
 
-			leaf prefix {
-			    type inet:ip-prefix;
+		        container prefixes {
 			    description
-				"Debug specific BGP IPV4 or IPv6 prefix.";
-			    ngcliext:node-fmt "$< in @@$n";
+				"Debug BGP neighbor prefixes updates.";
+
+			    ngcliext:parent-fmt "$< prefix";
+
+			    leaf-list prefix {
+				type inet:ip-prefix;
+				description
+				    "Debug specific BGP IPv4 or IPv6 prefix.";
+				ngcliext:node-fmt "$< @@$n";
+			    }
 			}
 		    }
 
@@ -1269,6 +1850,11 @@ module netgate-bgp {
 			"If true, the BGP Daemon is enabled.";
 		    ngcliext:node-op "bool";
 		    ngcliext:node-fmt "^disable$n|^enable$n";
+		    must "current() = 'false' or not(../../../ngfrr:unmanaged)" {
+			error-message
+			    "BGP configuration is not compatible " +
+			    "with unmanaged dynamic routing configuration.";
+		    }
 		}
 
 		leaf route-map-delay-timer {
@@ -1301,11 +1887,13 @@ module netgate-bgp {
 			description
 			    "The Virtual Routing and Forwrding ID,
 			     Each router is identified using the name of
-			     a host interface, or the word 'default'.";
+			     a VRF, or the word 'default'.";
 		    }
 
 		    leaf asn {
-			type uint32;
+			type uint32 {
+			    range "1..4294967295";
+			}
 			mandatory true;
 			description
 			    "The BGP Router AS number.";
@@ -1314,7 +1902,27 @@ module netgate-bgp {
 
 		    container neighbors {
 			description
-			    "Table of BGP Neighbors.";
+			    "Table of BGP Neighbors and Peer Groups.";
+
+			ngcliext:children-order "peer-group neighbor";
+
+			list peer-group {
+			    key "peer";
+			    description
+				"List of peer-groups indexed by name.";
+
+			    ngcliext:node-fmt "^$% @{peer}$n";
+			    ngcliext:pre-children-op "push";
+
+			    leaf peer {
+				type ngcom:identifier-63;
+				mandatory true;
+				description
+				    "The name of the peer group.";
+			    }
+
+			    uses bgp-router-neighbor-attributes;
+			}
 
 			list neighbor {
 			    key "peer";
@@ -1325,271 +1933,46 @@ module netgate-bgp {
 			    ngcliext:pre-children-op "push";
 
 			    leaf peer {
-				type string;
+				type inet:ip-address-no-zone;
 				mandatory true;
 				description
 				    "The IPv4 or IPv6 address of the
-				     neighboring BGP peer, or the name of
-				     a peer group.";
+				     neighboring BGP peer.";
 			    }
 
-			    leaf advertisement-interval {
-				type uint16;
-				description
-				    "The minimum time in seconds
-				     between sending BGP routing
-				     updates to this peer.";
-				ngcliext:node-fmt "^$% @@$n";
-			    }
-
-			    leaf bfd {
-				type boolean;
-				description
-				    "Bidirectional Forwarding Detection (BFD)
-				     is enabled for this peer.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|^$% enabled @@$n";
-			    }
-
-			    container capability-advertise {
-				description
-				    "This is the set of capabilities that
-				     are advertised to this neighbor.";
-
-				ngcliext:parent-fmt "^capability";
-
-				leaf dynamic {
-				    type boolean;
-				    description
-					"If true, advertise dynamic capability
-					 to this neighbor.";
-				    ngcliext:node-op "bool";
-				    ngcliext:node-fmt "|$< $%$n";
+			    uses bgp-router-neighbor-attributes {
+				refine remote-asn {
+				    must "not(../ngbgp:peer-group-name)"
+					+ " or not(../../ngbgp:peer-group"
+					+ "[ngbgp:peer=current()/../ngbgp:peer-group-name]"
+					+ "/ngbgp:remote-asn)" {
+					error-message
+					    "Peer-group member cannot"
+					    + " override remote-as of"
+					    + " peer-group";
+				    }
 				}
-
-				leaf extended-nexthop {
-				    type boolean;
-				    description
-					"If true, advertise extended
-					 next-hop capability to this
-					 neighbor.";
-				    ngcliext:node-op "bool";
-				    ngcliext:node-fmt "|$< $%$n";
-				}
-			    }
-
-			    leaf capability-negotiate {
-				type boolean;
-				default true;
-				description
-				    "Should neighbor capabilities be
-				    negotiated?.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "^dont-capability-negotiate$n|";
-			    }
-
-			    leaf description {
-				type string;
-				description
-				    "A user description of the neighbor.";
-				ngcliext:node-fmt "^$% @@$n";
-			    }
-
-			    leaf disable-connected-check {
-				type boolean;
-				description
-				    "If true, disable one-hop away EBGP
-				     peer using loopback address.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|^$%$n";
-			    }
-
-			    container ebgp-multihop {
-				presence
-				    "Allow eBGP neighbors not on directly
-				     connected netowrks.";
-				description
-				    "Control multi-hop neighbors.";
-
-				ngcliext:node-fmt "^$%${max-hop-count}$n";
-
-				leaf max-hop-count {
-				    type uint8;
-				    description
-					"Allow neighbors to be
-					 multi-hop distant.  Mutually
-					 exclusive with 'ttl
-					 security'.";
-				    ngcliext:child-fmt " hop-maximum @@";
-				}
-			    }
-
-			    leaf enforce-first-as {
-				type boolean;
-				description
-				    "Enforce the first AS for eBGP routes.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|^$%$n";
-			    }
-
-			    /* bgp neighbor peer local-as-number, -prepend, and -replace-as should be containerized */
-			    leaf local-as-number {
-				type uint32 {
-				    range "1..4294967295";
-				}
-				description
-				    "If present, this value is an alternate
-				     AS-number for this BGP instance.
-				     Valid for only eBGP peers.";
-				ngcliext:node-fmt "^local-as @@%{local-as-no-prepend}$n";
-			    }
-
-			    leaf local-as-no-prepend {
-				type boolean;
-				description
-				    "If true, don't prepend the local-as
-				     to the received AS_PATH.
-				     Valid for only eBGP peers.";
-				ngcliext:sibling-op "bool";
-				ngcliext:sibling-fmt "| no-prepend%{local-as-replace-as}";
-			    }
-
-			    leaf local-as-replace-as {
-				type boolean;
-				description
-				    "If true, then only the supplied local-as
-				     is prepended to the AS_PATH when
-				     transmitting local-route updates.
-				     Valid for only eBGP peers.";
-				ngcliext:sibling-op "bool";
-				ngcliext:sibling-fmt "| replace-as";
-			    }
-
-			    leaf override-capability {
-				type boolean;
-				description
-				    "A neighbor attribute.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|^$%$n";
-			    }
-
-			    leaf passive {
-				type boolean;
-				description
-				    "If true, don't send open messages to
-				     this neighbor.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|^$%$n";
-			    }
-
-			    leaf password {
-				type string {
-				    length "1..63";
-				}
-				description
-				    "The neighbor password.";
-				ngcliext:node-fmt "^$% @@$n";
 			    }
 
 			    leaf peer-group-name {
-				type string;
+				type leafref {
+				    path "../../peer-group/peer";
+				}
 				description
 				    "If present, this is the name of a peer
 				     group template from which attributes are
 				     obtained for this neighbor.";
 				ngcliext:node-fmt "^peer-group @@$n";
 			    }
-
-			    leaf port {
-				type uint16;
-				description
-				    "IP Port.";
-				ngcliext:node-fmt "^$% @@$n";
-			    }
-
-			    leaf remote-asn {
-				type uint32;
-				description
-				    "The AS-number of the neighbor.";
-				ngcliext:node-fmt "^remote-as @@$n";
-			    }
-
-			    leaf enable {
-				type boolean;
-				description
-				    "If true, the neighbor interface
-				    is enabled.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|^$%$n";
-			    }
-
-			    leaf solo {
-				type boolean;
-				description
-				    "If true, the neighbor is part of its
-				     own update group.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|^$%$n";
-			    }
-
-			    leaf strict-capability-match {
-				type boolean;
-				description
-				    "Capabilites should be matched strictly.";
-				ngcliext:node-op "bool";
-				ngcliext:node-fmt "|^$%$n";
-			    }
-
-			    container timers {
-				description
-				    "Various FSM timers per neighbor.";
-
-				ngcliext:parent-fmt "^$%";
-
-				leaf connect {
-				    type uint16;
-				    description
-					"BGP Connection timer.";
-				    ngcliext:node-fmt "$< connect @@$n";
-				}
-
-				leaf keep-alive {
-				    type uint16;
-				    description
-					"Keepalive interval in
-					 seconds. Default is 1/3 of the
-					 hold-time value.";
-				    ngcliext:node-fmt "$< $% @@%{hold-time}$n";
-				}
-
-				leaf hold-time {
-				    type uint16;
-				    description
-					"Hold-time in seconds. Default 90
-					 seconds, maybe.";
-				    ngcliext:sibling-fmt " $% @@";
-				}
-			    }
-
-			    leaf ttl-security-hops {
-				type uint8 {
-				    range "1..254";
-				}
-				description
-				    "Limit neighbors to being exactly <n-hops>
-				     distant.	Mutually exclusive with the
-				     'ebgp-multihop' option.";
-				ngcliext:node-fmt "^ttl-security hops @@$n";
-			    }
-
-			    leaf update-source {
-				type string;
-				description
-				    "The source from which updates will come.
-				     It is either an if-name or ipv4-address.";
-				ngcliext:node-fmt "^$% @@$n";
-			    }
 			}
+		    }
+
+		    leaf allow-martian-nexthop {
+			type boolean;
+			description
+			    "If true, allow martian next hops.";
+			ngcliext:node-op "bool";
+			ngcliext:node-fmt "|^$%$n";
 		    }
 
 		    leaf always-compare-med {
@@ -1715,7 +2098,9 @@ module netgate-bgp {
 			    ngcliext:parent-fmt "$<";
 
 			    leaf-list peer {
-				type uint32;
+				type uint32 {
+				    range "1..4294967295";
+				}
 				description
 				    "A list of AS numbers for each peer.";
 				ngcliext:node-fmt "$< $% @@$n";
@@ -1778,7 +2163,7 @@ module netgate-bgp {
 			    type boolean;
 			    default true;
 			    description
-				"Propogate IPv4 unicast routes.  If true,
+				"Propagate IPv4 unicast routes.  If true,
 				 routes are propagated.  If false, IPv4
 				 unicast routes propagation is disabled.
 				 Default true.";
@@ -1842,6 +2227,14 @@ module netgate-bgp {
 			    "The peer group name for dynamically created
 			     neighbors.";
 			ngcliext:sibling-fmt " peer-group @@";
+		    }
+
+		    leaf log-neighbor-changes {
+			type boolean;
+			description
+			    "Log neighbor up, down, and reset reasons.";
+			ngcliext:node-op "bool";
+			ngcliext:node-fmt "|^$%$n";
 		    }
 
 		    container max-med {
@@ -1981,6 +2374,97 @@ module netgate-bgp {
 			ngcliext:node-fmt "^$% @@$n";
 		    }
 
+		    container graceful-restart {
+			description
+			    "Graceful-restart specific settings.";
+			ngcliext:parent-fmt "graceful-restart";
+
+			leaf notification {
+			    type boolean;
+			    default true;
+			    description
+				"Support for BGP NOTIFICATION messages.";
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "|^$< $%$n";
+			}
+
+			leaf preserve-fw-state {
+			    type boolean;
+			    description
+				"Whether preserve the forwarding state
+				 for routes or not.";
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "|^$< $%$n";
+			}
+
+			leaf restart-time {
+			    type uint16 {
+				range "0..4095";
+			    }
+			    description
+				"This is the estimated time (in seconds) it
+				 will take for the BGP session to be
+				 re-established after a restart. FRR's default is 120";
+			    ngcliext:node-fmt "^$< $% @@$n";
+			}
+
+			leaf rib-stale-time {
+			    type uint16 {
+				range "1..3600";
+			    }
+			    description
+				"The time the stale routes are kept in RIB.";
+			    ngcliext:node-fmt "^$< $% @@$n";
+			}
+
+			leaf select-defer-time {
+			    type uint16 {
+				range "0..3600";
+			    }
+			    description
+				"Max time for the router to defer route selection
+				 after restart.";
+			    ngcliext:node-fmt "^$< $% @@$n";
+			}
+
+			leaf stalepath-time {
+			    type uint16 {
+				range "1..4095";
+			    }
+			    description
+				"The max time (in seconds) to hold onto restarting
+				 peer’s stale paths";
+			    ngcliext:node-fmt "^$< $% @@$n";
+			}
+
+			leaf mode {
+			    type bgp-graceful-restart-mode;
+			    description
+				"Select BGP graceful-restart global
+				 mode of operation.";
+
+			    ngcliext:node-fmt "^$< @@$n";
+			}
+		    }
+
+		    container long-lived-graceful-restart {
+			description
+			    "Long-lived Graceful Restart settings.";
+			ngcliext:parent-fmt "long-lived-graceful-restart";
+
+			leaf stale-time {
+			    type uint32 {
+				range "0..16777215";
+			    }
+			    description
+				"The max time to wait before purging long-lived stale
+				 routes for helper routers. Value of 0 means
+				 the feature is off. This is default.
+				 Only graceful restart mode is affected.";
+			    ngcliext:node-fmt "^$< $% @@$n";
+			}
+		    }
+
 		    container address-families {
 			description
 			    "Address-family specific information.";
@@ -2037,7 +2521,13 @@ module netgate-bgp {
 				}
 
 				leaf table-map {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:route-maps"
+					    + "/ngfrr:map"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"A route-map to use as a BGP
 					 to RIB router download filter.";
@@ -2095,6 +2585,13 @@ module netgate-bgp {
 				    uses bgp-ipv4-network-announcements;
 				}
 
+				container network-imports {
+				    description
+					"Network imports.";
+
+				    uses bgp-imports;
+				}
+
 				container redistributions {
 				    description
 					"Route redistributions.";
@@ -2103,7 +2600,13 @@ module netgate-bgp {
 				}
 
 				leaf table-map {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:route-maps"
+					    + "/ngfrr:map"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"A route-map to use as a BGP
 					 to RIB router download filter.";
@@ -2205,6 +2708,13 @@ module netgate-bgp {
 				    uses bgp-ipv6-network-announcements;
 				}
 
+				container network-imports {
+				    description
+					"Network imports.";
+
+				    uses bgp-imports;
+				}
+
 				container redistributions {
 				    description
 					"Route redistributions.";
@@ -2213,7 +2723,13 @@ module netgate-bgp {
 				}
 
 				leaf table-map {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:route-maps"
+					    + "/ngfrr:map"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"A route-map to use as a BGP
 					 to RIB router download filter.";
@@ -2259,10 +2775,12 @@ module netgate-bgp {
 			list pattern {
 			    key sequence;
 			    description
-				"The set of ordered policiy and patterns pairs
+				"The set of ordered patterns and policy pairs
 				 for an AS-path.";
 
 			    ngcliext:node-fmt "^rule @{sequence} @{policy} @{regex}$n";
+
+			    unique "regex";
 
 			    leaf sequence {
 				type uint32;
@@ -2314,10 +2832,11 @@ module netgate-bgp {
 		    }
 
 		    leaf description {
-			type string;
+			type ngcom:description-63;
 			description
 			    "A user description of the community list.";
 			ngcliext:node-fmt "^$% @@$n";
+			cl:ignore-compare;
 		    }
 
 		    leaf value-type {
@@ -2354,7 +2873,7 @@ module netgate-bgp {
 			    description
 				"A set of Community List Rules.";
 
-			    ngcliext:node-fmt "^sequence @{sequence} @{action} @{community}$n";
+			    ngcliext:node-fmt "^sequence @{sequence} @{action}";
 
 			    leaf sequence {
 				type uint32;
@@ -2369,8 +2888,7 @@ module netgate-bgp {
 				    "One of the actions 'deny', 'permit'.";
 			    }
 
-			    leaf community {
-				type string;
+			    choice community-value {
 				description
 				    "The Community value.  A standard community
 				     value can be one of <ASN>:<policy>,
@@ -2379,11 +2897,372 @@ module netgate-bgp {
 				     <ip-address>:<policy> is also allowed.
 				      An expanded value is a regular
 				      expression.";
+
+				case community {
+				    description
+					"The Community value.  A standard
+					 community value can be one of
+					 <ASN>:<policy>, 'internet',
+					 'no-export', 'local-AS',
+					  'no-advertise'";
+
+				    leaf community {
+					type string;
+					ngcliext:node-fmt "$< @@$n";
+				    }
+				}
+
+				case rt-value {
+				    leaf rt {
+					type string {
+					    pattern "[0-9]+:[0-9]+";
+					}
+					description
+					    "Route Target Extcommunity value
+					     rt value1:value2.";
+					ngcliext:node-fmt "$< $% @@$n";
+				    }
+				}
+
+				case soo-value {
+				    leaf soo {
+					type string {
+					    pattern "[0-9]+:[0-9]+";
+					}
+					description
+					    "Source of Origin Extcommunity
+					     value soo value1:value2.";
+					ngcliext:node-fmt "$< $% @@$n";
+				    }
+				}
 			    }
 			}
 		    }
 		}
 	    }
+	}
+    }
+
+    augment "/ngrt:route-config/ngrt:dynamic/ngfrr:route-maps/ngfrr:map/ngfrr:rules/ngfrr:rule/ngfrr:match" {
+
+        leaf as-path-name {
+	    type leafref {
+		path "/ngrt:route-config"
+		    + "/ngrt:dynamic"
+		    + "/ngbgp:bgp"
+		    + "/ngbgp:as-path-table"
+		    + "/ngbgp:as-path"
+		    + "/ngbgp:name";
+	    }
+	    description
+		"The name of an as-path entry.";
+	    ngcliext:node-fmt "$< as-path @@$n";
+	}
+
+	container community {
+	    description
+		"Match community list.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf comm-list-name {
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngbgp:bgp"
+			+ "/ngbgp:community-lists"
+			+ "/ngbgp:community"
+			+ "/ngbgp:name";
+		}
+		description
+		    "The name of a community list.";
+		ngcliext:node-fmt "$< @@%{exact-match}$n";
+	    }
+
+	    leaf exact-match {
+		type boolean;
+		description
+		    "If matching a community list,
+		     it may be specified as an
+		     exact match.";
+		ngcliext:sibling-op "bool";
+		ngcliext:sibling-fmt "| $%";
+	    }
+	}
+
+	container extcommunity {
+	    description
+		"Match extended community list.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf extcomm-list-name {
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngbgp:bgp"
+			+ "/ngbgp:community-lists"
+			+ "/ngbgp:community"
+			+ "/ngbgp:name";
+		}
+		description
+		    "The name of an extended
+		     community list.";
+		ngcliext:node-fmt "$< @@$n";
+	    }
+	}
+
+	container large-community {
+	    description
+		"Match large community list.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf large-comm-list-name {
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngbgp:bgp"
+			+ "/ngbgp:community-lists"
+			+ "/ngbgp:community"
+			+ "/ngbgp:name";
+		}
+		description
+		    "The name of a large
+		     community list.";
+		ngcliext:node-fmt "$< @@$n";
+	    }
+	}
+
+	leaf peer-ip-address {
+	    type union {
+		type leafref {
+		    path "/ngrt:route-config/ngrt:dynamic"
+			+ "/ngbgp:bgp/ngbgp:routers"
+			+ "/ngbgp:router/ngbgp:neighbors"
+			+ "/ngbgp:neighbor/ngbgp:peer";
+		}
+		type leafref {
+		    path "/ngrt:route-config/ngrt:dynamic"
+			+ "/ngbgp:bgp/ngbgp:routers"
+			+ "/ngbgp:router/ngbgp:neighbors"
+			+ "/ngbgp:peer-group/ngbgp:peer";
+		}
+	    }
+	    description
+		"The peer IP address or the peer-group name is matched.";
+	    ngcliext:node-fmt "$< peer @@$n";
+	}
+    }
+
+    augment "/ngrt:route-config/ngrt:dynamic/ngfrr:route-maps/ngfrr:map/ngfrr:rules/ngfrr:rule/ngfrr:set" {
+
+	container as-path {
+	    description
+		"Group as-path related attributes.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf exclude {
+		type string;
+		description
+		    "Exclude this set of AS numbers.";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
+
+	    leaf prepend {
+		type string;
+		description
+		    "Prepend this set of AS numbers.";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
+
+	    leaf last-as {
+		type uint32;
+		description
+		    "Prepend the leftmost ASN to the
+		     AS_PATH.";
+		ngcliext:node-fmt "$< $% @@$n";
+	    }
+	}
+
+	leaf atomic-aggregate {
+	    type boolean;
+	    description
+		"BGP atomic-aggregate attribute.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|$< $%$n";
+	}
+
+	container community {
+	    description
+		"Configuration to set community.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf none {
+		type boolean;
+		description
+		    "Remove the community values from
+		     the update.";
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "|$< $%$n";
+	    }
+
+	    leaf value {
+		type string;
+		description
+		    "The existing BGP community values are
+		     replaced with this community value.";
+		ngcliext:node-fmt "$< $q@@$q%{additive}$n";
+	    }
+
+	    leaf additive {
+		type boolean;
+		description
+		    "Rather than replacing the existing
+		     community values, this community
+		     value is appended to the existing
+		     set.";
+		ngcliext:sibling-op "bool";
+		ngcliext:sibling-fmt "| $%";
+	    }
+	}
+
+	container community-list {
+	    description
+		"Configuration for community-lists.";
+
+	    ngcliext:parent-fmt "$< comm-list";
+
+	    leaf delete {
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngbgp:bgp"
+			+ "/ngbgp:community-lists"
+			+ "/ngbgp:community"
+			+ "/ngbgp:name";
+		}
+		description
+		    "The community values from the given
+		     Community List are removed from the
+		     BGP update.";
+		ngcliext:node-fmt "$< @@ $%$n";
+	    }
+	}
+
+	container extcommunity {
+	    description
+		"Configuration for extcommunity values.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    choice ext-value {
+		case rt-value {
+		    leaf rt {
+			type string {
+			    pattern "[0-9]+:[0-9]+";
+			}
+			description
+			    "Route Target Extcommunity
+			     value rt value1:value2.";
+			ngcliext:node-fmt "$< $% @@$n";
+		    }
+		}
+
+		case soo-value {
+		    leaf soo {
+			type string {
+			    pattern "[0-9]+:[0-9]+";
+			}
+			description
+			    "Source of Origin Extcommunity
+			     value soo value1:value2.";
+			ngcliext:node-fmt "$< $% @@$n";
+		    }
+		}
+	    }
+	}
+
+	container large-community {
+	    description
+		"Information about large communities.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf none {
+		type boolean;
+		description
+		    "Large community list.";
+		ngcliext:node-op "bool";
+		ngcliext:node-fmt "|$< $%$n";
+	    }
+
+	    leaf value {
+		type string;
+		description
+		    "List of large communities.";
+		ngcliext:node-fmt "$< $q@@$q%{additive}$n";
+	    }
+
+	    leaf additive {
+		type boolean;
+		description
+		    "Rather than replacing the existing
+		     community values, this community
+		     value is appended to the existing
+		     set.";
+		ngcliext:sibling-op "bool";
+		ngcliext:sibling-fmt "| $%";
+	    }
+	}
+
+	container large-comm-list {
+	    description
+		"Configuration for large-comm-lists.";
+
+	    ngcliext:parent-fmt "$< $%";
+
+	    leaf delete {
+		type leafref {
+		    path "/ngrt:route-config"
+			+ "/ngrt:dynamic"
+			+ "/ngbgp:bgp"
+			+ "/ngbgp:community-lists"
+			+ "/ngbgp:community"
+			+ "/ngbgp:name";
+		}
+		description
+		    "The community values from the given
+		     Large Communities List are
+		     removed from the BGP update.";
+		ngcliext:node-fmt "$< @@ $%$n";
+	    }
+	}
+    }
+
+    augment "/ngrt:route-config/ngrt:dynamic/ngfrr:route-maps/ngfrr:map/ngfrr:rules/ngfrr:rule/ngfrr:set/ngfrr:ip/ngfrr:next-hop" {
+
+	leaf use-peer-address {
+	    type boolean;
+	    description
+		"If true, the BGP peer address
+		 is used as the next hop.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|$< peer-address$n";
+	}
+    }
+
+    augment "/ngrt:route-config/ngrt:dynamic/ngfrr:route-maps/ngfrr:map/ngfrr:rules/ngfrr:rule/ngfrr:set/ngfrr:ipv6/ngfrr:next-hop" {
+
+	leaf use-peer-address {
+	    type boolean;
+	    description
+		"If true, the BGP peer address
+		 is use as the next hop.";
+	    ngcliext:node-op "bool";
+	    ngcliext:node-fmt "|$< peer-address$n";
 	}
     }
 
@@ -2399,12 +3278,6 @@ module netgate-bgp {
 		container debug {
 		    description
 			"BGP debug options.";
-
-		    leaf allow-martians {
-			type boolean;
-			description
-			    "If true, allow martian next hops.";
-		    }
 
 		    container as4 {
 			description
@@ -2505,7 +3378,7 @@ module netgate-bgp {
 			leaf prefix {
 			    type inet:ip-prefix;
 			    description
-				"Debug specific BGP IPV4 or IPv6 prefix.";
+				"Debug specific BGP IPv4 or IPv6 prefix.";
 			}
 		    }
 
@@ -2522,7 +3395,7 @@ module netgate-bgp {
 			leaf prefix {
 			    type inet:ip-prefix;
 			    description
-				"Debug specific BGP IPV4 or IPv6 prefix.";
+				"Debug specific BGP IPv4 or IPv6 prefix.";
 			}
 		    }
 		}
@@ -2559,14 +3432,22 @@ module netgate-bgp {
 			description
 			    "The Virtual Routing and Forwrding ID,
 			     Each router is identified using the name of
-			     a host interface, or the word 'default'.";
+			     a VRF, or the word 'default'.";
 		    }
 
 		    leaf asn {
-			type uint32;
+			type uint32 {
+			    range "1..4294967295";
+			}
 			mandatory true;
 			description
 			    "The BGP Router AS-Number.";
+		    }
+
+		    leaf allow-martian-nexthop {
+			type boolean;
+			description
+			    "If true, allow martian next hops.";
 		    }
 
 		    leaf always-compare-med {
@@ -2662,7 +3543,9 @@ module netgate-bgp {
 
 			container peers {
 			    leaf-list peer {
-				type uint32;
+				type uint32 {
+				    range "1..4294967295";
+				}
 				description
 				    "A list of AS numbers for each peer.";
 			    }
@@ -2950,6 +3833,13 @@ module netgate-bgp {
 				    uses bgp-ipv4-network-announcements;
 				}
 
+				container network-imports {
+				    description
+					"Network imports.";
+
+				    uses bgp-imports;
+				}
+
 				container redistributions {
 				    description
 					"Route redistributions.";
@@ -3049,6 +3939,13 @@ module netgate-bgp {
 					"Network announcements.";
 
 				    uses bgp-ipv6-network-announcements;
+				}
+
+				container network-imports {
+				    description
+					"Network imports.";
+
+				    uses bgp-imports;
 				}
 
 				container redistributions {
@@ -3229,7 +4126,9 @@ module netgate-bgp {
 			    }
 
 			    leaf remote-asn {
-				type uint32;
+				type uint32 {
+				    range "1..4294967295";
+				}
 				description
 				    "The AS-number of the neighbor.";
 			    }
@@ -3328,7 +4227,7 @@ module netgate-bgp {
 			list pattern {
 			    key sequence;
 			    description
-				"The set of ordered policiy and patterns pairs
+				"The set of ordered patterns and policy pairs
 				 for an AS-path.";
 
 			    leaf sequence {

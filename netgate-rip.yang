@@ -17,6 +17,10 @@ module netgate-rip {
 	prefix "ngcom";
     }
 
+    import netgate-frr {
+	prefix "ngfrr";
+    }
+
     import netgate-route {
 	prefix "ngrt";
     }
@@ -29,8 +33,38 @@ module netgate-rip {
 	"This YANG module provides a Netgate-defined data-model
 	 for RIP data.
 
-	 Copyright 2019-2020 Rubicon Communications, LLC.
+	 Copyright 2019-2026 Rubicon Communications, LLC.
 	 ";
+
+    revision 2026-10-01 {
+	description
+	    "TNSR Release 26.10.";
+    }
+
+    revision 2026-02-01 {
+	description
+	    "TNSR Release 26.02.";
+    }
+
+    revision 2025-06-01 {
+	description
+	    "TNSR Release 25.06.";
+    }
+
+    revision 2023-11-01 {
+	description
+	    "TNSR Release 23.11.";
+    }
+
+    revision 2023-02-15 {
+	description
+	    "TNSR Release 23.02.";
+    }
+
+    revision 2022-10-15 {
+	description
+	    "TNSR Release 22.10.";
+    }
 
     revision 2021-06-15 {
 	description
@@ -152,9 +186,9 @@ module netgate-rip {
 		description
 		    "OSPF";
 	    }
-	    enum table {
+	    enum isis {
 		description
-		    "Table";
+		    "IS-IS";
 	    }
 	}
     }
@@ -175,6 +209,10 @@ module netgate-rip {
 
     typedef rip-show-request {
 	type enumeration {
+	    enum config {
+		description
+		    "Show RIP configuration information.";
+	    }
 	    enum default {
 		description
 		    "Show default RIP information.";
@@ -237,7 +275,7 @@ module netgate-rip {
 		default "default";
 		description
 		    "Each router is identified using the name of
-		     a host interface, or the word 'default'.";
+		     a VRF, or the word 'default'.";
 	    }
 	    leaf request {
 		type rip-show-request;
@@ -303,7 +341,12 @@ module netgate-rip {
 		    description
 			"If true, the RIP Daemon is enabled.";
 		    ngcliext:node-op "bool";
-		    ngcliext:node-fmt "|$%$n";
+		    ngcliext:node-fmt "|^$%$n";
+		    must "current() = 'false' or not(../../../ngfrr:unmanaged)" {
+			error-message
+			    "RIP configuration is not compatible " +
+			    "with unmanaged dynamic routing configuration.";
+		    }
 		}
 	    }
 
@@ -440,17 +483,30 @@ module netgate-rip {
 		    }
 
 		    container split-horizon {
-			presence
-			    "If present, perform split-horizon.";
 
-			ngcliext:node-fmt "^$%${poisoned-reverse}$n";
+			ngcliext:parent-fmt "$%";
+
+			leaf enabled {
+			    type boolean;
+			    default true;
+			    description
+				"If false, disables split horizon functionality
+				 in RIP.";
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "^no $<$n|";
+			}
 
 			leaf poisoned-reverse {
 			    type boolean;
+			    must "current() != 'true' or ../enabled != 'false'" {
+				error-message
+				    "'split-horizon' must not be disabled " +
+				    "when 'poisoned-reverse' is enabled";
+				}
 			    description
 				"If true, use poisoned-reverse.";
-			    ngcliext:child-op "bool";
-			    ngcliext:child-fmt "| $%";
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "|^$< $%$n";
 			}
 		    }
 
@@ -483,7 +539,7 @@ module netgate-rip {
 			type rip-vrf-id;
 			description
 			    "Each router is identified using the name of
-			     a host interface, or the word 'default'.";
+			     a VRF, or the word 'default'.";
 		    }
 
 		    leaf allow-ecmp {
@@ -549,11 +605,16 @@ module netgate-rip {
 				    mandatory true;
 				    description
 					"RIP administrative distance.";
-				    ngcliext:child-fmt " distance @@";
+				    ngcliext:child-fmt " @@";
 				}
 
 				leaf filter {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:access-lists/ngfrr:list"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Use access-list as matching filter.";
 				    ngcliext:child-fmt " access-list @@";
@@ -586,14 +647,24 @@ module netgate-rip {
 				ngcliext:parent-fmt "$< access-list";
 
 				leaf in {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:access-lists/ngfrr:list"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Filter incoming routes.";
 				    ngcliext:node-fmt "$< $% @@$n";
 				}
 
 				leaf out {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:access-lists/ngfrr:list"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Filter outgoing routes.";
 				    ngcliext:node-fmt "$< $% @@$n";
@@ -608,14 +679,24 @@ module netgate-rip {
 				ngcliext:parent-fmt "$< prefix-list";
 
 				leaf in {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:prefix-lists/ngfrr:list"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Filter incoming routes.";
 				    ngcliext:node-fmt "$< $% @@$n";
 				}
 
 				leaf out {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:prefix-lists/ngfrr:list"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Filter outgoing routes.";
 				    ngcliext:node-fmt "$< $% @@$n";
@@ -699,7 +780,12 @@ module netgate-rip {
 				ngcliext:node-fmt "$< $% ${access-list-name} ${metric}$n";
 
 				leaf access-list-name {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:access-lists/ngfrr:list"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Filter incoming routes.";
 				    ngcliext:child-fmt "@@";
@@ -722,7 +808,12 @@ module netgate-rip {
 				ngcliext:node-fmt "$< $% ${access-list-name} ${metric}$n";
 
 				leaf access-list-name {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:access-lists/ngfrr:list"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Filter incoming routes.";
 				    ngcliext:child-fmt "@@";
@@ -791,7 +882,13 @@ module netgate-rip {
 				}
 
 				leaf route-map {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:route-maps"
+					    + "/ngfrr:map"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Route-map used to filter routes into
 					 RIP.";
@@ -820,13 +917,12 @@ module netgate-rip {
 			list interface {
 			    key if-name; 
 
-			    ngcliext:node-fmt "^route-map-filter ${if-name}";
+			    ngcliext:parent-fmt "^route-map-filter interface @{if-name}";
 
 			    leaf if-name {
 				type string;
 				description
 				    "The name of an interface.";
-				ngcliext:node-fmt "interface @@";
 			    }
 
 			    container in {
@@ -836,7 +932,13 @@ module netgate-rip {
 				ngcliext:parent-fmt "$< $%";
 
 				leaf route-map-name {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:route-maps"
+					    + "/ngfrr:map"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"The name of a route-map filter.";
 				    ngcliext:node-fmt "$< route-map @@$n";
@@ -850,7 +952,13 @@ module netgate-rip {
 				ngcliext:parent-fmt "$< $%";
 
 				leaf route-map-name {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:route-maps"
+					    + "/ngfrr:map"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"The name of a route-map filter.";
 				    ngcliext:node-fmt "$< route-map @@$n";
@@ -1107,7 +1215,7 @@ module netgate-rip {
 			type rip-vrf-id;
 			description
 			    "Each router is identified using the name of
-			     a host interface, or the word 'default'.";
+			     a VRF, or the word 'default'.";
 		    }
 
 		    leaf allow-ecmp {

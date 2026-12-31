@@ -21,6 +21,10 @@ module netgate-ospf6 {
 	prefix "ngcom";
     }
 
+    import netgate-frr {
+	prefix "ngfrr";
+    }
+
     import netgate-route {
 	prefix "ngrt";
     }
@@ -33,8 +37,23 @@ module netgate-ospf6 {
 	"This YANG module provides a Netgate-defined data-model
 	 for OSPFv3 data.
 
-	 Copyright 2019-2020 Rubicon Communications, LLC.
+	 Copyright 2019-2023, 2025 Rubicon Communications, LLC.
 	 ";
+
+    revision 2025-06-01 {
+	description
+	    "TNSR Release 25.06.";
+    }
+
+    revision 2023-11-01 {
+	description
+	    "TNSR Release 23.11.";
+    }
+
+    revision 2023-02-01 {
+	description
+	    "TNSR Release 23.02.";
+    }
 
     revision 2021-06-15 {
 	description
@@ -86,9 +105,9 @@ module netgate-ospf6 {
 		description
 		    "Kernel";
 	    }
-	    enum table {
+	    enum isis {
 		description
-		    "Table";
+		    "IS-IS";
 	    }
 	}
     }
@@ -262,7 +281,7 @@ module netgate-ospf6 {
 		default "default";
 		description
 		    "Each router is identified using the name of
-		     a host interface, or the word 'default'.";
+		     a VRF, or the word 'default'.";
 	    }
 	    leaf request {
 		type ospf6-show-request;
@@ -606,6 +625,11 @@ module netgate-ospf6 {
 			"If true, the OSPF6 Daemon is enabled.";
 		    ngcliext:node-op "bool";
 		    ngcliext:node-fmt "|^$%$n";
+		    must "current() = 'false' or not(../../../ngfrr:unmanaged)" {
+			error-message
+			    "OSPF6 configuration is not compatible " +
+			    "with unmanaged dynamic routing configuration.";
+		    }
 		}
 	    }
 
@@ -633,7 +657,12 @@ module netgate-ospf6 {
 			ngcliext:parent-fmt "^$%";
 
 			leaf prefix-list-name {
-			    type string;
+			    type leafref {
+				path "/ngrt:route-config"
+				    + "/ngrt:dynamic"
+				    + "/ngfrr:prefix-lists/ngfrr:list"
+				    + "/ngfrr:name";
+			    }
 			    description
 				"Use prefix-list as a filter.";
 			    ngcliext:node-fmt "$< prefix-list @@$n";
@@ -812,7 +841,7 @@ module netgate-ospf6 {
 			type ospf6-vrf-id;
 			description
 			    "Each router is identified using the name of
-			     a host interface, or the word 'default'.";
+			     a VRF, or the word 'default'.";
 		    }
 
 		    container areas {
@@ -916,6 +945,63 @@ module netgate-ospf6 {
 			}
 		    }
 
+		    container default-information {
+			description
+			    "Control distribution of default route.";
+
+			ngcliext:parent-fmt "^$%";
+
+			container originate {
+			    description
+				"Distribute a default route.";
+
+			    ngcliext:node-fmt "$< $%${always}${metric}${metric-type}${route-map}$n";
+
+			    presence
+				"When present, a default route will
+				 be distributed.";
+
+			    leaf always {
+				type boolean;
+				description
+				    "Always advertise default route.";
+				ngcliext:child-op "bool";
+				ngcliext:child-fmt "| $%";
+			    }
+
+			    leaf metric {
+				type uint32 {
+				    range "0..16777214";
+				}
+				description
+				    "Default OSPFv3 metric.";
+				ngcliext:child-fmt " $% @@";
+			    }
+
+			    leaf metric-type {
+				type uint32 {
+				    range "1..2";
+				}
+				description
+				    "Metric type for default routes.";
+				ngcliext:child-fmt " $% @@";
+			    }
+
+			    leaf route-map {
+				type leafref {
+				    path "/ngrt:route-config"
+					+ "/ngrt:dynamic"
+					+ "/ngfrr:route-maps"
+					+ "/ngfrr:map"
+					+ "/ngfrr:name";
+				}
+				description
+				    "Name of a route-map.";
+				ngcliext:child-fmt " $% @@";
+			    }
+			}
+		    }
+
 		    container distance {
 			description
 			    "OSPF6 administrative distances for routes.";
@@ -981,9 +1067,9 @@ module netgate-ospf6 {
 			    }
 
 			    leaf area-id {
-				type inet:ipv4-address-no-zone;
+				type ospf6-area-id;
 				description
-				    "The dotted-quad area identifier.";
+				    "The dotted-quad or uint32 area identifier.";
 			    }
 			}
 		    }
@@ -1044,7 +1130,13 @@ module netgate-ospf6 {
 				ngcliext:node-fmt "$<${route-map}$n";
 
 				leaf route-map {
-				    type string;
+				    type leafref {
+					path "/ngrt:route-config"
+					    + "/ngrt:dynamic"
+					    + "/ngfrr:route-maps"
+					    + "/ngfrr:map"
+					    + "/ngfrr:name";
+				    }
 				    description
 					"Route-map used to filter routes into
 					 OSPF6.";
@@ -1056,14 +1148,14 @@ module netgate-ospf6 {
 
 		    container stub-router {
 
-			ngcliext:node-fmt "^$%${administrative}$n";
+			ngcliext:parent-fmt "^$%";
 
 			leaf administrative {
 			    type boolean;
 			    description
 				"If true, this router will be a stub.";
-			    ngcliext:child-op "bool";
-			    ngcliext:child-fmt "| $%";
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "|$< $%$n";
 			}
 		    }
 
@@ -1559,7 +1651,7 @@ module netgate-ospf6 {
 			type ospf6-vrf-id;
 			description
 			    "Each router is identified using the name of
-			     a host interface, or the word 'default'.";
+			     a VRF, or the word 'default'.";
 		    }
 
 		    container areas {

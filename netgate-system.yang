@@ -9,16 +9,20 @@ module netgate-system {
 	prefix "inet";
     }
 
-    import ietf-yang-types {
-	prefix "yang";
-    }
-
     import netgate-cli-extensions {
 	prefix "ngcliext";
     }
 
     import netgate-common {
 	prefix "ngcom";
+    }
+
+    import netgate-radius {
+	prefix "ngradius";
+    }
+
+    import netgate-ldap {
+	prefix "ngldap";
     }
 
     organization "Netgate";
@@ -29,8 +33,48 @@ module netgate-system {
 	"This YANG module provides a Netgate-defined data-model
 	 for SYSTEM data.
 
-	 Copyright 2018-2020 Rubicon Communications, LLC.
+	 Copyright 2018-2025 Rubicon Communications, LLC.
 	 ";
+
+    revision 2026-10-01 {
+	description
+	    "TNSR Release 26.10.";
+    }
+
+    revision 2025-06-02 {
+	description
+	    "TNSR Release 25.06.";
+    }
+
+    revision 2025-02-02 {
+	description
+	    "TNSR Release 25.02.";
+    }
+
+    revision 2024-02-01 {
+	description
+	    "TNSR Release 24.02.";
+    }
+
+    revision 2023-02-01 {
+	description
+	    "TNSR Release 23.02.";
+    }
+
+    revision 2022-06-15 {
+	description
+	    "TNSR Release 22.06.";
+    }
+
+    revision 2022-02-15 {
+	description
+	    "TNSR Release 22.02.";
+    }
+
+    revision 2021-11-15 {
+	description
+	    "TNSR Release 21.11.";
+    }
 
     revision 2021-02-15 {
 	description
@@ -77,6 +121,10 @@ module netgate-system {
 		description
 		    "Crypto acceleration device - Physical Function";
 	    }
+	    enum unknown {
+		description
+		"Unknow device type";
+	    }
 	}
     }
 
@@ -96,7 +144,7 @@ module netgate-system {
 	    "Group of PCI addresses attributes.";
 
 	leaf domain {
-	    type yang:hex-string {
+	    type string {
 		length "4";
 	    }
 	    description
@@ -104,7 +152,7 @@ module netgate-system {
 	}
 
 	leaf bus {
-	    type yang:hex-string {
+	    type string {
 		length "2";
 	    }
 	    description
@@ -112,7 +160,7 @@ module netgate-system {
 	}
 
 	leaf slot {
-	    type yang:hex-string {
+	    type string {
 		length "2";
 	    }
 	    description
@@ -120,7 +168,7 @@ module netgate-system {
 	}
 
 	leaf function {
-	    type yang:hex-string {
+	    type string {
 		length "2";
 	    }
 	    description
@@ -130,9 +178,65 @@ module netgate-system {
     }
 
 
+    typedef aaa-server-type {
+	type enumeration {
+	    enum radius {
+		description
+		    "Radius authentication server.";
+	    }
+	    enum ldap {
+		description
+		    "LDAP authentication server.";
+	    }
+	}
+	description
+	    "AAA server types.";
+    }
+
+    typedef system-kernel-args-intel-iommu-type {
+	type enumeration {
+	    enum on {
+		description
+		    "Enabling Intel IOMMU";
+	    }
+	    enum off {
+		description
+		    "Disabling Intel IOMMU";
+	    }
+        }
+
+	description
+	    "Enabling and Disabling Intel IOMMU";
+    }
+
+    typedef system-kernel-args-iommu-type {
+	type enumeration {
+	    enum on {
+		description
+		    "Enabling IOMMU / VT-d";
+	    }
+	    enum off {
+		description
+		    "Disabling IOMMU / VT-d";
+	    }
+	    enum pt {
+		description
+		    "IOMMU turn on pass through (no DMA translation)";
+	    }
+	    enum nopt {
+		description
+		    "IOMMU turn off pass through (using DMA translation)";
+	    }
+	}
+
+	description
+	    "Enabling and Disabling IOMMU / VT-d";
+    }
+
+
     rpc system-devices-list {
         description
-            "List of the usefull PCI devices in the system.";
+            "List of the useful PCI devices in the system.";
 
 	output {
             list devices {
@@ -192,7 +296,7 @@ module netgate-system {
 		    "Destination being pinged.";
 	    }
 	    leaf interface {
-		type string;
+		type ngcom:if-identifier-63;
 		description
 		    "Interface source";
 	    }
@@ -265,7 +369,7 @@ module netgate-system {
 		    "Destination being pinged.";
 	    }
 	    leaf interface {
-		type string;
+		type ngcom:if-identifier-63;
 		description
 		    "Interface source";
 	    }
@@ -345,18 +449,20 @@ module netgate-system {
 	ngcliext:parent-fmt "$%";
 
 	leaf description {
-	    type string;
+	    type ngcom:description-63;
 	    description
 		"A textual description of the entity. This value should
 		 include the full name and version identification of the
 		 system's hardware type, software operating-system, and
 		 networking software. It is mandatory that this only contain
-		 printable ASCII characters.";
+		 printable ASCII characters, but cannot include less-than,
+		 greater-than, ampersand, backslash, single quote, or
+		 double quote.";
 	    ngcliext:node-fmt "$< $% @@$n";
 	}
 
 	leaf contact {
-	    type string;
+	    type ngcom:description-63;
 	    description
 		"The administrator contact information for the system.
 		 A server implementation MAY map this leaf to the sysContact
@@ -380,7 +486,9 @@ module netgate-system {
 	}
 
 	leaf location {
-	    type string;
+	    type ngcom:string-xml-no-escape {
+		length 1..127;
+	    }
 	    description
 		"The system location.
 
@@ -426,7 +534,7 @@ module netgate-system {
 		key name;
 		ordered-by user;
 
-		ngcliext:node-fmt "^$% @{name}$n";
+		ngcliext:parent-fmt "^$% @{name}";
 
 		description
 		    "List of the DNS servers that the resolver should query.
@@ -445,7 +553,10 @@ module netgate-system {
 		     list.";
 
 		leaf name {
-		    type string;
+		    type union {
+			type ngcom:identifier-31;
+			type inet:ip-address-no-zone;
+		    }
 		    description
 			"An arbitrary name for the DNS server.";
 		}
@@ -455,6 +566,7 @@ module netgate-system {
 		    description
 			"The transport-protocol-specific parameters for this
 			 server.";
+		    ngcliext:parent-fmt "$<";
 
 		    case udp-and-tcp {
 			container udp-and-tcp {
@@ -466,12 +578,14 @@ module netgate-system {
 				 Specification
 				 RFC 5966: DNS Transport over TCP - 
 				 Implementation Requirements";
+			    ngcliext:parent-fmt "$<";
 
 			    leaf address {
 				type inet:ip-address;
 				mandatory true;
 				description
 				    "The address of the DNS server.";
+				ngcliext:node-fmt "$< @@%{port-number}$n";
 			    }
 			    leaf port {
 				if-feature dns-udp-tcp-port;
@@ -480,33 +594,138 @@ module netgate-system {
 				description
 				    "The UDP and TCP port number of the
 				     DNS server.";
+				ngcliext:sibling-fmt " @@";
 			    }
 			}
+		    }
+		}
+	    }
+
+	}
+
+	leaf login-banner {
+	    type string {
+		    length 1..4096;
+		    pattern '[\u0020-\u007E\t\n]+';
+	    }
+	    description
+		"A banner message to be displayed at user login, as part
+		 of update-motd.";
+	    ngcliext:node-fmt "$< banner .$n@@.$n";
+	}
+
+	leaf timezone {
+	    type string {
+		    length 1..80;
+	    }
+	    description
+		"The system timezone.";
+	    ngcliext:node-fmt "$< timezone @@$n";
+	}
+
+	container kernel {
+	    ngcliext:context "system-kernel";
+	    ngcliext:parent-fmt "system $%";
+
+	    container arguments {
+		description
+		    "Linux kernel arguments";
+		ngcliext:parent-fmt "$< $%";
+
+		choice config-type {
+		    ngcliext:parent-fmt "$<";
+
+		    case auto {
+			container auto {
+			    ngcliext:parent-fmt "$< $%";
+
+			    leaf isolcpus {
+				type boolean;
+				description
+				    "Enable or disable isolcpus";
+				    ngcliext:node-op "bool";
+				    ngcliext:node-fmt "|$< $%$n";
+			    }
+
+			    leaf iommu {
+				type system-kernel-args-iommu-type;
+				description
+				    "Configuring IOMMU / VT-d in Linux Kernel";
+				    ngcliext:node-fmt "$< $% @@$n";
+			    }
+
+			    leaf intel_iommu {
+				type system-kernel-args-intel-iommu-type;
+				description
+				    "Configuring intel IOMMU driver in Linux Kernel";
+				    ngcliext:node-fmt "$< $% @@$n";
+			    }
+			}
+		    }
+
+		    case manual {
+			leaf manual {
+			    type string {
+				pattern '[-a-zA-Z0-9_=.,/ ]+';
+			    }
+			    description
+				"String to be added to kernel command line";
+		    	    ngcliext:node-fmt "$< $% @@$n";
+			}
+		    }
+		}
+	    }
+
+	    container modules {
+		ngcliext:parent-fmt "$< $%";
+
+		container vfio {
+		    ngcliext:parent-fmt "$< $%";
+
+		    leaf noiommu {
+			type boolean;
+			description
+			"Enable enable_unsafe_noiommu_mode option for vfio";
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "|$< $%$n";
+		    }
+		}
+
+		container igb_uio {
+		    ngcliext:parent-fmt "$< $%";
+
+		    leaf write-combining {
+			type boolean;
+			description
+			"Enable write-combining option for igb_uio";
+			    ngcliext:node-op "bool";
+			    ngcliext:node-fmt "|$< $%$n";
 		    }
 		}
 	    }
 	}
 
 	container auth {
+	    ngcliext:parent-fmt "$%";
 
 	    list user {
 		key "user-name";
 		description
 		    "allowed users of the system";
 
-		ngcliext:node-fmt "auth user @{user-name}$n";
+		ngcliext:node-fmt "$< $% @{user-name}$n";
 		ngcliext:pre-children-op "push";
 
 		leaf user-name {
 		    type string {
-			length 2..32;
+			pattern '[a-zA-Z0-9_]([-a-zA-Z0-9_]){1,31}';
 		    }
 		    description
 			"user name identifying user";
 		}
 
 		leaf user-password {
-		    type string {
+		    type ngcom:string-xml-no-escape {
 			length 6..256;
 		    }
 		    description
@@ -517,27 +736,172 @@ module netgate-system {
 		list user-keys {
 		    key "key-name";
 		    description
-			"list of users pubic keys";
+			"A list of user's public keys.";
 
 		    ngcliext:node-fmt "^$% @{key-name}$n";
 
 		    leaf key-name {
-			type string;
+			type ngcom:identifier-31;
 			description
-			    "A unique arbitrary name for this key";
-		    }
-
-		    leaf key-protocol {
-			type string;
-			description
-			    "The key protocol, one of ssh-dsa,
-			    ssh-edcsa, ssh-ed25519, ssh-rsa.";
+			    "A unique identifier for this key.";
 		    }
 
 		    leaf key-data {
-			type string;
+			type string {
+			    length 1..5000;
+			}
 			description
 			    "ASCII encoded data for user key.";
+			ngcliext:node-fmt "@@$n$n";
+		    }
+		}
+	    }
+
+	    container server-groups {
+		description
+		    "Server groups to use for authentication methods.";
+
+		ngcliext:parent-fmt "$<";
+
+		list server-group {
+		    key "name";
+
+		    max-elements 5;
+
+		    ngcliext:node-fmt "$< $% @{name}$n";
+		    ngcliext:pre-children-op "push";
+
+		    leaf name {
+			type string {
+			    length "1..16";
+			    pattern '[a-zA-Z0-9_]([-a-zA-Z0-9_]){0,15}';
+			}
+			description
+			    "Server group name.";
+		    }
+
+		    leaf type {
+			type aaa-server-type;
+			mandatory true;
+			description
+			    "Type of AAA server.";
+
+			ngcliext:node-fmt "^$% @@$n";
+		    }
+
+		    container servers {
+			description
+			    "Servers in this group.";
+
+			choice server-list-type {
+			    mandatory true;
+
+			    case subset {
+				list server {
+				    key "priority";
+
+				    description
+					"Configured auth server of the type used by this group.";
+
+				    unique radius-server;
+				    unique ldap-server;
+
+				    max-elements 5;
+				    must "radius-server or ldap-server" {
+					error-message "A server in a server-group must contain an available radius or ldap server";
+				    }
+
+				    ngcliext:node-fmt "^priority @{priority}";
+
+				    leaf priority {
+					type uint8 {
+					    range "1..255";
+					}
+					description
+					    "Server priority (lowest to highest).";
+				    }
+
+				    leaf radius-server {
+					when "../../../type = 'radius'";
+
+					type leafref {
+					    path "/ngradius:radius-client/ngradius:client/ngradius:servers/ngradius:name";
+					}
+
+					description
+					    "Radius server name.";
+
+					ngcliext:node-fmt " radius @@$n";
+				    }
+
+				    leaf ldap-server {
+					when "../../../type = 'ldap'";
+	
+					type leafref {
+					    path "/ngldap:ldap-client/ngldap:client/ngldap:servers/ngldap:name";
+					}
+
+					description
+					    "LDAP server name.";
+
+					ngcliext:node-fmt " ldap @@$n";
+				    }
+				}
+			    }
+			    case all {
+				leaf all-servers {
+				    type empty;
+				    description
+					"All configured servers for the auth type used by this group.";
+				    ngcliext:node-fmt "^$%$n";
+				}
+			    }
+			}
+		    }
+		}
+	    }
+
+
+	    container authentication-methods {
+		ngcliext:parent-fmt "$< method";
+
+		container radius {
+		    description
+			"Radius server-group to use.";
+
+		    ngcliext:pre-child-fmt "$< $%";
+		    ngcliext:post-child-fmt "$n";
+
+		    leaf server-group {
+			type leafref {
+			    path "/ngsys:system/auth/server-groups/server-group/name";
+			}
+
+			must "/ngsys:system/ngsys:auth/ngsys:server-groups/ngsys:server-group[ngsys:name=current()]/ngsys:type = 'radius'" {
+			    error-message "System authentication Radius server group must have type 'radius'";
+			}
+
+			ngcliext:node-fmt " $% @@";
+		    }
+		}
+
+		container ldap {
+		    description
+			"LDAP server-group to use.";
+
+		    ngcliext:pre-child-fmt "$< $%";
+		    ngcliext:post-child-fmt "$n";
+
+		    leaf server-group {
+			type leafref {
+			    path "/ngsys:system/auth/server-groups/server-group/name";
+			}
+
+			must "/ngsys:system/ngsys:auth/ngsys:server-groups/ngsys:server-group[ngsys:name=current()]/ngsys:type = 'ldap'" {
+			    error-message "System authentication LDAP server group must have type 'ldap'";
+			}
+
+			ngcliext:node-fmt " $% @@";
 		    }
 		}
 	    }
